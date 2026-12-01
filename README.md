@@ -8,6 +8,7 @@ Source basis:
   - Current repository main/package contract — cross-checked 24 Sep 2026
   - Prose rewritten for readability — 24 Sep 2026 (facts unchanged)
   - Metaprompt Prompt Template + Claude-first provider order — 13 Oct 2026
+  - Track 1 & 2 (Local vault, Claude CLI, Test-drive, Dispatch, Repo Context Workspace) — 01 Dec 2026
   - Historical comprehensive README — visual/reference only, not authority
 
 README DESIGN — "GAFFER"
@@ -38,9 +39,9 @@ and applicable SAFRS controls remain authoritative when documentation disagrees.
 [![Metaprompt](https://img.shields.io/badge/ANTHROPIC-METAPROMPT-D97757?style=flat-square)](#metaprompt)
 [![Desktop](https://img.shields.io/badge/SURFACE-ELECTRON%20DESKTOP-47848F?style=flat-square)](#desktop-console)
 [![Coding Brief](https://img.shields.io/badge/CODING%20BRIEF-v3.0-8B5CF6?style=flat-square)](#coding-brief)
-[![Providers](https://img.shields.io/badge/LLM%20ADAPTERS-6-22D3EE?style=flat-square)](#providers)
+[![Providers](https://img.shields.io/badge/LLM%20ADAPTERS-7-22D3EE?style=flat-square)](#providers)
 [![Validation](https://img.shields.io/badge/VALIDATOR-V1%E2%86%92V14-14B8A6?style=flat-square)](#validator)
-[![Tests](https://img.shields.io/badge/ACCEPTANCE-VERIFIED%202026--09--23-F59E0B?style=flat-square)](#quality)
+[![Tests](https://img.shields.io/badge/ACCEPTANCE-VERIFIED%202026--12--01-F59E0B?style=flat-square)](#quality)
 
 <br />
 
@@ -66,6 +67,7 @@ and applicable SAFRS controls remain authoritative when documentation disagrees.
 [Quick Start](#quick-start) ·
 [Metaprompt](#metaprompt) ·
 [Coding Brief](#coding-brief) ·
+[Repo Context](#repo-context) ·
 [Validator](#validator) ·
 [Console](#desktop-console) ·
 [Providers](#providers) ·
@@ -142,8 +144,8 @@ coding agents.
 | Renderer | Framework-free text console |
 | Default prompt outcome | Prompt Template (Anthropic Metaprompt) |
 | Other outcomes | Coding Brief · Super Prompt · deterministic Transform |
-| Language model mode | Claude-first · bring-your-own-provider |
-| Preferred provider | Claude (`ANTHROPIC_API_KEY`) |
+| Language model mode | Claude-first · bring-your-own-provider · optional Claude CLI subscription |
+| Preferred provider | Claude (`ANTHROPIC_API_KEY`, default `claude-sonnet-5-5`) or opt-in Claude Code CLI (`CLAUDE_CLI`) |
 | Node.js | 22 or later |
 | Package manager | `pnpm@11.21.0` |
 | Development model | Standalone SAFRS capsule |
@@ -153,7 +155,8 @@ coding agents.
 
 The names are related on purpose: the GitHub repository is `gaffercode/Myprompt`,
 the npm package is `sentra-prompt`, the desktop prompt reads
-`sentra ~/myprompt $`, and the product is displayed as MyPrompt.
+`sentra ~/myprompt $` when detached (or `sentra ~/<repo> $` when a local
+repository is attached), and the product is displayed as MyPrompt.
 
 ---
 
@@ -178,8 +181,14 @@ pnpm start
 
 Then type a task at the prompt, for example
 `[PATIENT_MESSAGE, CLINIC_INFO] Reply to a clinic patient on WhatsApp`, and
-press Enter. You can also save the key from inside the console with
-`key CLAUDE <apiKey>`.
+press Enter. You can also save keys in Guest Mode from inside the console with
+`key CLAUDE <apiKey>` (stored encrypted locally via Electron `safeStorage` /
+Windows DPAPI — no PostgreSQL required), or switch to your active Claude Code
+CLI subscription with `provider claude-cli` (`SENTRA_CLAUDE_CLI=1`).
+
+To launch attached to a local repository for codebase-grounded briefs and
+prompts, pass `--repo <path>` (or set `SENTRA_DESKTOP_CWD`), or attach one at
+any time inside the console with `repo <path>` or `repo pick`.
 
 To run the full verification contract for the standalone capsule:
 
@@ -225,25 +234,23 @@ documents:
 | Notebook behaviour | MyPrompt |
 | --- | --- |
 | Metaprompt text | Word for word (`lib/optimizer/metaprompt-text.ts`) |
-| Request | One user message, **no system prompt**, temperature 0, 4,096 max tokens |
+| Request | One user message, **no system prompt**, temperature 0 (automatically omitted on Claude 4.7+/5.x models where Anthropic removed sampling parameters), 4,096 max tokens |
 | No-prefill steering | "Start your response directly with the `<Inputs>` block…" appended verbatim |
 | Optional `VARIABLES` | Leading `[A, B]` list, normalised like the notebook (`strip`, drop `$`, upper-case), plus its "must use exactly these input variables and no others" line |
 | `extract_prompt` | First `<Instructions>` block, trailing empty tags removed twice |
 | `extract_variables` | Every `{...}` in the template, sorted; placeholders stay `{$NAME}` |
 | Output | `Variables:` → `****` → `Prompt:`; `[c] copy` copies the template only |
+| Template test-drive | Press `[t] test` on a template result or run `test` to fill each `{$VAR}` interactively and run the filled prompt in one call (`template:test-drive`) |
 | Cut-off guard | A `max_tokens` / `length` stop or a missing `<Instructions>` block fails fast with `TEMPLATE_INCOMPLETE` and the notebook's message, instead of a half template |
 
 Square-bracket placeholders such as `[Your Name]` are left for a person to fill,
 as in the notebook. Leave out the `[A, B]` list and Claude chooses the variables
 itself; rarely more than two or three.
 
-Three differences from the notebook are deliberate:
+Two differences from the notebook are deliberate:
 
 - The function-calling example is removed from the few-shot text. Its
   pre-tool-use XML call format is obsolete and roughly doubled the token cost.
-- The notebook's last step (filling the variables with example values and
-  test-driving the template on a second model) is not built. Use `/evaluate` or
-  run the template yourself.
 - The model is the console's active provider rather than a pinned
   `claude-sonnet-4-6`. The Metaprompt is written for Claude; other providers
   run it, but their template quality is unverified.
@@ -353,6 +360,37 @@ P4  Do not propose code that already exists.
 P5  Ask questions only to refine an already complete brief.
 P6  When ambiguity remains, choose one interpretation and expose alternatives.
 ```
+
+<a id="repo-context"></a>
+
+### Repository-Scoped Context Workspace
+
+MyPrompt can attach to any local repository on disk so briefs, super prompts,
+and templates automatically carry real project facts instead of guessing:
+
+- **Attach anywhere**: pass `--repo <path>`, `--repo=<path>`, a directory
+  argument, or `SENTRA_DESKTOP_CWD` at launch, or switch repositories live
+  inside the console with `repo <path>`, `cd <path>`, `repo pick` (OS folder
+  picker), `repo clear`, and `context [refresh]`.
+- **Prompt indicator**: when attached, the prompt updates from
+  `sentra ~/myprompt $` to `sentra ~/<repoName> $`, and `send claude` opens
+  Claude CLI directly inside that repository.
+- **Read-only deep scanner** (`lib/optimizer/repo-context-deep.ts`): reads a
+  depth-2 directory tree (skipping `node_modules`, `.git`, `.next`, `dist`,
+  `dist-electron`, `build`, `coverage`, `.venv`, and caches), git branch and
+  dirty-file count, detected stack and runnable scripts, and bounded excerpts
+  from `README.md`, `AGENTS.md`, `CLAUDE.md`, `.agents/CONTEXT.md`, and
+  `.agents/HANDOFF.md`.
+- **Redaction & freshness**: API tokens and secrets (`sk-ant-*`, `sk-or-v1-*`,
+  `sk-*`, `gh[pousr]_*`, `AKIA*`, JWTs) are redacted before leaving disk, and a
+  SHA-256 fingerprint across manifests and `.git/HEAD` / `.git/index` refreshes
+  cached context automatically when the repo changes (3,600-char budget).
+- **Cross-route injection with clean validation**:
+  `VERIFIED REPOSITORY CONTEXT (from disk):` is injected into `CODING_BRIEF`,
+  `SUPER_PROMPT`, and `PROMPT_TEMPLATE`, while `validationOptions.rawRequest`
+  stays isolated so Coding Brief rules V10 and V14 validate only what you
+  typed. Relative `@<path>` references (`brief @./src ...`) also resolve against
+  the attached repository (`lib/optimizer/repo-context.ts`).
 
 ---
 
@@ -477,24 +515,27 @@ instead of a made-up number.
 MyPrompt is tuned for Claude. The default Prompt Template route runs
 Anthropic's Metaprompt, which was written for Claude; the `claude` transform
 profile emits the XML-tagged sections Claude follows best; and Claude is the
-provider picked first whenever an Anthropic key is loaded. Load
-`ANTHROPIC_API_KEY` (or `key CLAUDE <apiKey>` in the console) and everything
-runs on Claude.
+provider picked first whenever an Anthropic key (or opt-in Claude Code CLI
+session) is loaded. Load `ANTHROPIC_API_KEY` (or run `key CLAUDE <apiKey>` in
+the console, or `provider claude-cli`) and everything runs on Claude.
 
-Six adapters share one contract (`generate`, `generateStream`, and
+Seven adapters share one contract (`generate`, `generateStream`, and
 `validateApiKey`), so the other providers keep working when you want them:
 
-| Provider code | Adapter | Default model | Credential |
+| Provider code | Adapter | Default model | Credential / enablement |
 | --- | --- | --- | --- |
-| `CLAUDE` | Anthropic | `claude-sonnet-4-20250514` | `ANTHROPIC_API_KEY` |
+| `CLAUDE` | Anthropic | `claude-sonnet-5-5` | `ANTHROPIC_API_KEY` (override: `ANTHROPIC_MODEL`) |
+| `CLAUDE_CLI` | Claude Code CLI (`claude -p`) | `sonnet` | `SENTRA_CLAUDE_CLI=1` or `provider claude-cli` (override: `CLAUDE_CLI_MODEL`) |
 | `OPENAI` | OpenAI | `gpt-4o` | `OPENAI_API_KEY` |
 | `GROK` | OpenAI-compatible xAI | `grok-3-fast` | `XAI_API_KEY` |
 | `MISTRAL` | Mistral | `mistral-large-latest` | `MISTRAL_API_KEY` |
 | `QWEN` | OpenAI-compatible Qwen | `qwen-plus` | `QWEN_API_KEY` |
 | `LOCAL` | Ollama `/api/chat` | `llama3` | no key required |
 
-Without a signed-in session, MyPrompt picks a guest provider from whichever
-keys you have, in this order: **Anthropic**, xAI, OpenAI, Mistral, Qwen. When a
+Without a signed-in session, MyPrompt respects `SENTRA_DESKTOP_PROVIDER` (or
+`provider <name>`) when configured, and otherwise picks a guest provider in
+this order: **Anthropic (`CLAUDE`)**, **Claude Code CLI (`CLAUDE_CLI`)**, xAI
+(`GROK`), OpenAI (`OPENAI`), Mistral (`MISTRAL`), Qwen (`QWEN`). When a
 request names a provider whose key is missing, it falls back to Claude if
 available, then OpenAI, then any configured provider. If none is available, it
 shows a provider-missing state. OpenAI-compatible routes accept model and
@@ -502,12 +543,13 @@ base-URL overrides, resolved per lane first, then per scope, then globally.
 When a route sends no system prompt (the Prompt Template route), every adapter
 omits the system message instead of sending it blank.
 
-> [!WARNING]
-> The Prompt Template route uses temperature 0, as the Metaprompt notebook does.
-> The notebook warns that `claude-sonnet-5` rejects that request. The default
-> `claude-sonnet-4-20250514` accepts it. The Claude model has no environment
-> override; it is set by `DEFAULT_MODEL_MAP.CLAUDE` in `lib/constants.ts`, so
-> check this before changing it.
+> [!NOTE]
+> The Prompt Template route uses temperature 0 per the Metaprompt notebook, and
+> `AnthropicProvider` (`lib/llm/providers/anthropic.ts`) automatically omits the
+> deprecated `temperature` parameter on Claude 4.7+/5.x models (including the
+> default `claude-sonnet-5-5`). You can switch providers or models live with
+> `provider <name>` and `model <name|default>`, or via `ANTHROPIC_MODEL`,
+> `CLAUDE_CLI_MODEL`, and `OPENAI_MODEL`.
 
 When something fails, the error lands in a clear class: `PROVIDER_AUTH`,
 `RATE_LIMIT`, `NETWORK`, `TIMEOUT`, `UPSTREAM`, `QUOTA_EXCEEDED`,
@@ -521,7 +563,10 @@ response), or `UNKNOWN`.
 ## 12 — One window, one prompt <img src="https://img.shields.io/badge/CONSOLE-8B5CF6?style=flat-square&labelColor=0D1117" alt="Console" />
 
 The whole interface is a single terminal-style transcript at the
-`sentra ~/myprompt $` prompt, with no forms and no menus.
+`sentra ~/myprompt $` prompt (changing dynamically to `sentra ~/<repo> $` when a
+local repository is attached), with no forms and no menus. You can also summon
+or focus the window from anywhere using the global shortcut
+(`CommandOrControl+Alt+P` by default, configurable via `hotkey`).
 
 | Command | Function |
 | --- | --- |
@@ -530,11 +575,19 @@ The whole interface is a single terminal-style transcript at the
 | `brief <text>` | Build a Coding Brief |
 | `super <text>` | Build a Super Prompt |
 | `transform <text>` | Build a deterministic scaffold |
+| `repo [path\|pick\|clear]` | Attach, pick via OS dialog, inspect, or detach a local repository |
+| `cd <path>` | Attach a local repository directory as active context |
+| `context [refresh]` | Show or refresh the active repository context |
 | `lane <interactive\|deep>` | Select optimizer lane |
 | `profile <default\|claude\|codex\|gemini\|grok>` | Select transform profile |
 | `effort <low\|medium\|high\|xhigh\|max>` | Select transform effort |
 | `log` | Show recent runs and saved benchmarks |
-| `key <PROVIDER> <apiKey>` | Save a provider key or inspect status |
+| `key <PROVIDER> <apiKey>` · `key delete <PROVIDER>` | Save, inspect, or delete local/account provider keys |
+| `provider <claude\|claude-cli\|openai\|grok\|mistral\|qwen>` | Switch active desktop provider |
+| `model <name\|default>` | Set or reset the active provider's model override |
+| `hotkey <accelerator>` | Set global summon shortcut (default `Ctrl+Alt+P`) |
+| `test` | Test-drive the latest prompt template with sample values |
+| `send [claude] [dir]` | Export latest output to `.md` or open it in Claude CLI |
 | `stat` | Show one-time desktop process telemetry |
 | `mode` | Show active mode, lane, profile, effort, and output |
 | `copy` · `clear` · `help` · `quit` | Copy the latest result · clear · list commands · close |
@@ -557,17 +610,19 @@ Slash commands cover the rest:
 /subscription upgrade <tier> <interval>
 ```
 
-Library, usage, and subscription need a signed-in account. After each result,
-single keys do the work: `[c]` copy, `[l]` library, `[d]` draft, `[b]`
-benchmark, `[r]` rerun, `[e]` evaluate. On benchmark rows, `[b]` runs the
-benchmark.
+Library, usage, and subscription need a signed-in account. Local provider keys,
+model/provider overrides, repo context, test-drive, and artifact export all work
+in Guest Mode. After each result, single keys do the work: `[c]` copy, `[t]`
+test (on Prompt Templates), `[l]` library, `[d]` draft, `[b]` benchmark, `[r]`
+rerun, `[e]` evaluate. On benchmark rows, `[b]` runs the benchmark.
 
 It looks the part too. Everything is set in JetBrains Mono at 11px with a 1.45
 line height, and hierarchy comes from color, spacing, and alignment instead of
-bigger type. The first launch opens at 80 columns by 20 rows, measured against
-the real character cell, and the app remembers whatever size you pick after
-that (window-state format `version: 7`). On Windows the surface stays opaque so
-ClearType text stays crisp.
+bigger type. The first launch opens at 112 columns by 28 rows (~768×495 px),
+measured against the real character cell with an 80 × 20 minimum floor, and the
+app remembers whatever size you pick after that (window-state format
+`version: 9`). On Windows the surface stays opaque so ClearType text stays
+crisp.
 
 <details>
 <summary>Full console visual tokens</summary>
@@ -648,17 +703,18 @@ Requests travel through the `desktop:command` channel:
 transform:run
 optimize:run
 evaluate:run
-library:*
-draft:save
+help:show
+library:* (list · search · save · get)
+draft:* (list · save · get)
 recent:list
-benchmark:list
-benchmark:save
-benchmark:run
+benchmark:* (list · save · run)
 templates:list
+provider:* (list · save · delete)
+config:* (get · set-model · set-provider · set-hotkey)
+template:test-drive
+artifact:dispatch
+repo:* (attach · status · context · clear · pick)
 usage:summary
-provider:list
-provider:save
-provider:delete
 subscription:upgrade
 ```
 
@@ -666,33 +722,37 @@ Separate IPC families handle `workspace:*`, `app:get-shell-state`,
 `system:stats`, `window:*`, and `auth:*`. `optimize:run` replies instantly with
 a request ID, streams progress (preparing, waiting, streaming) through
 `optimize:status` and `optimize:chunk`, and finishes with `optimize:done` or
-`optimize:error`.
+`optimize:error`. Global hotkey activation sends `window:summoned` to focus the
+console input (auto-disabled in `--smoke` and `NODE_ENV=test`).
 
 ### Where your data lives
 
 Guest work is local-first and needs no PostgreSQL. Everything sits in
 Electron's `userData` folder:
 
-| File | Purpose |
+| File / Folder | Purpose |
 | --- | --- |
-| `sentra-desktop-workspace.json` | Drafts, recent runs, refinements, benchmarks |
+| `sentra-desktop-config.json` | Local provider/model overrides, global hotkey, and guest API keys encrypted with Electron `safeStorage` (Windows DPAPI) |
+| `sentra-desktop-workspace.json` | Drafts, recent runs, refinements, benchmarks (shared serialized store) |
 | `session.json` | Signed-in Supabase session |
-| `sentra-desktop-window-state.json` | Window position, dimensions, state version |
+| `sentra-desktop-window-state.json` | Window position, dimensions, state version (`version: 9`) |
+| `exports/` | Default destination for timestamped `.md` artifacts written by `send` |
 
-Each workspace write goes to a temporary file that is then renamed into place,
-so a crash can't leave a half-written file behind. Writes are serialized, and
-every read and write is checked with Zod, a schema-validation library. Zod also
-guards `OptimizeRequest`, `EvaluateRequest`, `TransformRequest`, and template
-payloads.
+Each config and workspace write goes to a temporary file that is then renamed
+into place, so a crash can't leave a half-written file behind. Writes are
+serialized, and every read and write is checked with Zod, a schema-validation
+library. Zod also guards `OptimizeRequest`, `EvaluateRequest`,
+`TransformRequest`, template payloads, and the new config, test-drive,
+artifact-dispatch, and repository IPC payloads.
 
 Sign in, and PostgreSQL through Prisma runs the account side: user resolution,
 tier and quota checks, model-access checks, the prompt library, stored provider
 keys encrypted with AES-256-GCM, usage summaries, and subscriptions. The data
 model covers `User`, `UserApiKey`, `Prompt`, `Evaluation`, `PromptTemplate`,
 `Subscription`, `Payment`, `UsageRecord`, `FeatureFlag`, `RateLimitCounter`,
-and `EmailJob`. All of these checks run in the main process, never in the
-renderer. `.env` and `.env.local` are gitignored, and provider keys are never
-logged.
+and `EmailJob` (`CLAUDE_CLI` runs map to `CLAUDE` when saved to `Prompt`). All
+of these checks run in the main process, never in the renderer. `.env` and
+`.env.local` are gitignored, and provider keys are never logged.
 
 ---
 
@@ -700,19 +760,23 @@ logged.
 
 ## 14 — Tested in a real window <img src="https://img.shields.io/badge/VERIFIED-14B8A6?style=flat-square&labelColor=0D1117" alt="Verified" />
 
-The acceptance snapshot from 23 September 2026 had all four primary gates
-green: 191 Vitest tests, clean lint, typecheck and build exiting with code 0,
-and 5 Playwright Electron end-to-end tests running in an actual desktop window.
-Those end-to-end tests cover compiler profiles, overflow containment for
-extreme output, provider-call isolation, the 80 × 20 first-launch geometry, and
-a mechanical color check that compares computed renderer styles against the
-terminal reference and fails on any mismatch.
+The acceptance snapshot from 23 September 2026 verified 191 Vitest tests and
+the initial Electron harness; on 13 October 2026 Metaprompt + Claude-first
+landed with 211–215 tests and the 112 × 28 grid upgrade.
 
-After the Metaprompt and Claude-first work on 13 October 2026: typecheck, lint
-on the touched files, the full Vitest suite (211 tests), the 5 Playwright
-Electron end-to-end tests, the desktop build, the structure check, and the
-Electron `--smoke` run all exited with code 0. One live Claude template run was
-checked by hand.
+As of **1 December 2026** (Track 1 & 2, Encrypted Local Vault, Claude CLI,
+Template Test-Drive, Artifact Dispatch, and Repository-Scoped Context
+Workspace), the full capsule gate passed cleanly:
+
+- `pnpm verify:structure`, `pnpm lint` (ESLint, 0 errors), `pnpm typecheck`
+  (`tsc --noEmit` + desktop `tsconfig.desktop.json`), `pnpm pretest`
+  (`optimizer:acceptance --dry-run`), and `pnpm deploy:dry-run` all exited 0.
+- Full Vitest suite: **28 test files / 239 tests passed**.
+- Isolated Electron `--smoke` exited 0, and **5 Playwright Electron end-to-end
+  tests** (`e2e/transform.e2e.spec.ts`) passed in an actual desktop window
+  verifying compiler profiles, overflow containment, provider-call isolation,
+  the 112 × 28 first-launch grid (with 80 × 20 floor), and mechanical visual-token
+  checks against the terminal reference.
 
 > [!IMPORTANT]
 > These counts are a dated snapshot. The test count will change as the project
@@ -884,11 +948,23 @@ OPENAI_API_KEY
 OPENAI_BASE_URL
 OPENAI_MODEL
 ANTHROPIC_API_KEY
+ANTHROPIC_MODEL
+SENTRA_CLAUDE_CLI
+CLAUDE_CLI_MODEL
+SENTRA_CLAUDE_CLI_BIN
 XAI_API_KEY
 MISTRAL_API_KEY
 QWEN_API_KEY
 OLLAMA_MODEL
 LOCAL_MODEL
+# Optional scoped OpenAI overrides:
+# OPTIMIZER_OPENAI_*, OPTIMIZER_INTERACTIVE_OPENAI_*, OPTIMIZER_DEEP_OPENAI_*, EVALUATOR_OPENAI_*
+
+# Evaluator weights (defaults: 0.25 each)
+EVAL_WEIGHT_STRUCTURE
+EVAL_WEIGHT_CLARITY
+EVAL_WEIGHT_COMPLETENESS
+EVAL_WEIGHT_SPECIFICITY
 
 # Database and encryption
 DATABASE_URL
@@ -913,11 +989,8 @@ SENTRA_DESKTOP_DEBUG
 SENTRA_DESKTOP_SMOKE
 SENTRA_DESKTOP_USER_DATA
 SENTRA_DESKTOP_PROVIDER
+SENTRA_DESKTOP_CWD
 ```
-
-> [!NOTE]
-> At the time of the source review, `MISTRAL_API_KEY` and `QWEN_API_KEY` were
-> read by runtime code but missing from `.env.example`.
 
 ---
 
@@ -939,7 +1012,7 @@ Myprompt/
 ├── types/            index.ts
 ├── prisma/           schema.prisma · migrations/
 ├── data/             templates/
-├── docs/             CODING_BRIEF_STANDARD.md
+├── docs/             architecture.md · data.md · testing.md · CODING_BRIEF_STANDARD.md
 ├── __tests__/
 ├── e2e/
 ├── scripts/
@@ -961,11 +1034,15 @@ surface and is not part of the current standalone capsule tree.
 | Metaprompt reference | Anthropic cookbook `misc-metaprompt` (the port must match it) |
 | Metaprompt text | `lib/optimizer/metaprompt-text.ts` |
 | Prompt Template parsing / VARIABLES | `lib/optimizer/prompt-template-format.ts` |
+| Prompt Template test-drive | `lib/optimizer/template-test-drive.ts` |
 | Super Prompt parsing | `lib/optimizer/super-prompt-format.ts` |
+| Repo context scanning & redaction | `lib/optimizer/repo-context.ts` · `lib/optimizer/repo-context-deep.ts` · `lib/desktop/repo-session.ts` |
+| Local encrypted vault & config | `lib/desktop/local-config-store.ts` |
+| Artifact export & CLI dispatch | `desktop/ipc/artifact-dispatch.ts` |
 | Provider priority (Claude-first) | `desktop/main.ts` · `lib/llm/provider-readiness.ts` |
 | Transform behavior | `lib/transform/` |
-| Provider adapters | `lib/llm/providers/` |
-| Desktop IPC | `desktop/ipc/` |
+| Provider adapters (incl. Claude CLI) | `lib/llm/providers/` · `lib/llm/providers/claude-cli.ts` |
+| Desktop IPC & contracts | `desktop/ipc/` · `lib/desktop/contracts.ts` |
 | Renderer behavior | `desktop/renderer/` |
 | Data model | `prisma/schema.prisma` |
 | Acceptance harness | `scripts/optimizer-acceptance.ts` |
@@ -984,16 +1061,13 @@ We'd rather tell you up front. These are backlog items, not features.
 | IPC validation | Some `auth:*`, `window:set-pos`, and `desktop:toggle-mini` payloads are not yet schema-validated |
 | Command envelope | `DesktopCommandEnvelopeSchema` exists but is not invoked |
 | Coding Brief docs | V6 runtime behavior is stricter than the prose standard; V4 and V11 scope doesn't fully align between docs and code. The validator is the authority |
-| Stale doc reference | A historical prompt-quality document is referenced from docs but missing from the capsule |
-| Window comments | Some comments still say 120×30; the runtime target is 80×20 |
+| Stale doc reference | `docs/CODING_BRIEF_STANDARD.md` references `docs/PROMPT_QUALITY_STANDARD.md`, which is not in the capsule |
 | Benchmark fixture | `deep-architecture-review` routes as a Coding Brief, although its budget was designed for a Super Prompt |
-| Metaprompt test-drive | The notebook's last step (fill the variables with example values and run the template) is not built |
 | Metaprompt streaming | A streamed response has no finish reason, so a cut-off stream is caught only by its missing `</Instructions>` |
 | Metaprompt `[...]` prefix | A task that itself starts with `[...]` followed by a space is read as a variable list |
 | Metaprompt on other providers | Template quality on non-Claude providers is unverified |
 | Database seed | `db:seed` references a missing `prisma/seed.ts` |
 | Generated Prisma client | Committed to the repo without an explicit reason in the schema output config |
-| Workspace concurrency | `main.ts` and `core.ts` create separate stores for the same workspace file, so their write queues aren't shared |
 | Legacy web dependencies | Next.js, Radix, Sentry Next.js, Vercel Analytics, and related leftovers remain with no active web surface |
 
 ---

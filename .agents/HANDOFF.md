@@ -1,5 +1,13 @@
 # HANDOFF
 
+## 2026-12-01 - Track 1 & 2, Repo Context Workspace, gaffercode/Myprompt publish, and docs alignment (Grav)
+
+- Shipped Track 1 (encrypted local vault `sentra-desktop-config.json` via Electron `safeStorage` DPAPI, `CLAUDE_CLI` provider adapter via `claude -p`, live `provider`/`model`/`hotkey` console commands, global `Ctrl+Alt+P` summon hotkey, `claude-sonnet-5-5` default with automatic `temperature` omission for Claude 4.7+/5.x).
+- Shipped Track 2 (`lib/optimizer/repo-context.ts`, `lib/optimizer/template-test-drive.ts` + `[t] test` / `test`, `desktop/ipc/artifact-dispatch.ts` + `send [claude] [dir]`).
+- Shipped Repository-Scoped Context Workspace (`lib/optimizer/repo-context-deep.ts`, `lib/desktop/repo-session.ts`, `--repo`/`SENTRA_DESKTOP_CWD` launch args, `repo`/`cd`/`context` commands, `repo:attach|status|context|clear|pick` IPC, cross-route context injection with `rawRequest` validator isolation, dynamic `sentra ~/<repo> $` prompt).
+- Removed obsolete `drferdi` remote/refs, aligned repo metadata to `https://github.com/gaffercode/Myprompt`, committed & merged to Monorepo `main` (`eeb56b77` -> `017599d6`, `534a8677` -> `14c1e083`), and published subtree split to `gaffercode/Myprompt` `main` (`757098d9`, 3/3 LFS objects).
+- Aligned `README.md`, `docs/architecture.md`, `docs/data.md`, `docs/testing.md`, and `.env.example` with current runtime capabilities (28 Vitest files / 239 tests, 5 Playwright E2E tests, 112×28 grid, 7 providers, DPAPI vault, repo workspace).
+
 ## 2026-10-13 - workspace-store race test made deterministic on Windows (Claude Code)
 
 - `__tests__/desktop/workspace-store.test.ts` "separate createWorkspaceStore instances can drop concurrent writes" failed 17/25 isolated runs on Windows with EPERM: both stores read the empty file in the same tick (lost update is certain), and on Windows the losing `rename` onto the same target can reject instead of landing silently. Fix: `Promise.all` -> `Promise.allSettled`; the assertion (one run persisted) is unchanged. After: 25/25 isolated, full Vitest 215 passed, ESLint and `tsc --noEmit` exit 0.
