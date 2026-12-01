@@ -52,12 +52,14 @@ export function resolveGuestProvider(
     return { status: 'ready', provider: requested, usedFallback: false }
   }
 
-  // Claude-first: Claude when configured, then OpenAI, then whichever provider is available.
+  // Claude-first: Claude API when configured, then opt-in Claude CLI, then OpenAI, then first available.
   const fallback = available.includes('CLAUDE')
     ? 'CLAUDE'
-    : available.includes('OPENAI')
-      ? 'OPENAI'
-      : available[0]
+    : available.includes('CLAUDE_CLI')
+      ? 'CLAUDE_CLI'
+      : available.includes('OPENAI')
+        ? 'OPENAI'
+        : available[0]
   if (!fallback) {
     return { status: 'missing', provider: null, usedFallback: false }
   }

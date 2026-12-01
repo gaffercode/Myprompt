@@ -112,6 +112,7 @@ async function runCodingBriefRoute(
   const userPrompt = buildCodingBriefUserPrompt({
     rawIdea: request.rawIdea,
     refinement: request.refinement,
+    repoContext: request.repoContext,
   })
 
   const providerOverrides = getScopedProviderOverrides(request.provider, 'OPTIMIZER', optimizerLane)
@@ -252,7 +253,10 @@ async function runPromptTemplateRoute(
   )
   const llmRequest = {
     systemPrompt: '',
-    userPrompt: buildPromptTemplateUserPrompt({ rawIdea: request.rawIdea }),
+    userPrompt: buildPromptTemplateUserPrompt({
+      rawIdea: request.rawIdea,
+      repoContext: request.repoContext,
+    }),
     maxTokens: PROMPT_TEMPLATE_MAX_TOKENS,
     temperature: PROMPT_TEMPLATE_TEMPERATURE,
   }
@@ -367,6 +371,7 @@ export async function optimizePrompt(request: OptimizeRequest): Promise<Optimize
     targetLlm: request.targetLlm,
     optimizerLane,
     templateContext,
+    repoContext: request.repoContext,
   })
 
   // 5. Call LLM provider
@@ -475,6 +480,7 @@ export async function optimizePromptStreaming(
     targetLlm: request.targetLlm,
     optimizerLane,
     templateContext,
+    repoContext: request.repoContext,
   })
 
   const providerOverrides = getScopedProviderOverrides(request.provider, 'OPTIMIZER', optimizerLane)

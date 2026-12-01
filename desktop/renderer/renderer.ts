@@ -103,6 +103,15 @@ interface AppendConsoleLineOptions {
   runRecord?: DesktopRunRecord
 }
 
+interface DesktopRepoSessionSummary {
+  attached: boolean
+  repoPath: string | null
+  repoName: string | null
+  branch?: string
+  projectName?: string
+  technologies?: string[]
+}
+
 interface DesktopShellState {
   appName?: string
   badges?: Array<{
@@ -113,6 +122,7 @@ interface DesktopShellState {
   modelChip?: string
   preferredModel?: string
   preferredProvider?: DesktopLLMProvider
+  repoSession?: DesktopRepoSessionSummary
   providerReadiness?: {
     status: 'ready' | 'missing'
     availableProviders: DesktopLLMProvider[]
@@ -129,7 +139,7 @@ interface DesktopShellState {
   >
 }
 
-type DesktopLLMProvider = 'CLAUDE' | 'OPENAI' | 'MISTRAL' | 'QWEN' | 'GROK'
+type DesktopLLMProvider = 'CLAUDE' | 'CLAUDE_CLI' | 'OPENAI' | 'MISTRAL' | 'QWEN' | 'GROK'
 
 type DesktopWindow = Window &
   typeof globalThis & {
@@ -272,6 +282,7 @@ const EFFORT_MAX_TOKENS: Record<DesktopEffortLevel, number> = {
 const shell = document.getElementById('consoleShell') as HTMLElement | null
 const display = document.getElementById('display') as HTMLElement | null
 const promptLine = document.getElementById('promptLine') as HTMLElement | null
+const promptLabel = promptLine?.querySelector('.prompt') as HTMLElement | null
 const input = document.getElementById('cmdInput') as HTMLInputElement | null
 const closeBtn = document.getElementById('closeBtn') as HTMLElement | null
 const minimizeBtn = document.getElementById('minimizeBtn') as HTMLElement | null
@@ -318,6 +329,15 @@ interface ClarificationRound {
 let offeredClarificationRound: ClarificationRound | null = null
 /** While set, every typed line answers the current question (D2). */
 let pendingClarificationRound: ClarificationRound | null = null
+
+interface TemplateTestDriveRound {
+  template: string
+  variables: string[]
+  answers: string[]
+}
+
+let lastPromptTemplate: { template: string; variables: string[] } | null = null
+let pendingTestDriveRound: TemplateTestDriveRound | null = null
 const activeOptimizeLines = new Map<string, HTMLElement>()
 const activeOptimizeStatusLines = new Map<string, HTMLElement>()
 let optimizerLaneStates: Partial<
@@ -1336,6 +1356,18 @@ function buildResultActions(copyText: string, runRecord?: DesktopRunRecord): Con
       return strings.libraryItemCreatedNotice(promptId)
     }),
   })
+
+  if (runRecord.sourceMode === 'optimize' && runRecord.outputKind === 'PROMPT_TEMPLATE') {
+    actions.push({
+      label: strings.actionTestLabel,
+      ariaLabel: strings.actionTestAria,
+      handler: () => {
+        if (!display || isExecuting) return
+        void startTemplateTestDrive(display)
+      },
+    })
+  }
+
   return actions
 }
 
@@ -2143,6 +2175,17 @@ async function executeOptimizeStream(
       if (runRecord) {
         lastRunRecord = runRecord
       }
+      if (
+        isObjectRecord(payload.response) &&
+        isObjectRecord(payload.response.promptTemplate) &&
+        Array.isArray(payload.response.promptTemplate.variables) &&
+        runRecord
+      ) {
+        const vars = payload.response.promptTemplate.variables.filter(
+          (v): v is string => typeof v === 'string'
+        )
+        lastPromptTemplate = { template: runRecord.outputText, variables: vars }
+      }
       anchor.insertAdjacentElement(
         'afterend',
         buildActionLine(buildResultActions(formattedText, runRecord ?? undefined))
@@ -2657,6 +2700,40 @@ function updateEffortLevel(nextEffort: DesktopEffortLevel) {
   currentEffortLevel = nextEffort
 }
 
+function syncPromptLabel(repoName?: string | null) {
+  if (!promptLabel) return
+  const clean = repoName?.trim()
+  promptLabel.textContent = clean ? `sentra ~/${clean} $ ` : 'sentra ~/myprompt $ '
+}
+
+async function refreshShellStateSilent() {
+  try {
+    const state = await desktopWindow.sentraDesktop?.getShellState?.()
+    if (!state) return
+    if (state.preferredProvider) {
+      currentProvider = state.preferredProvider
+    }
+    if (state.providerReadiness) {
+      providerReadinessStatus = state.providerReadiness.status
+      currentProvider = state.providerReadiness.activeProvider
+    } else if (state.preferredProvider) {
+      providerReadinessStatus = 'ready'
+    }
+    if (state.preferredModel) {
+      currentModelLabel = state.preferredModel
+    }
+    if (state.optimizerLaneStates) {
+      optimizerLaneStates = state.optimizerLaneStates
+      syncOptimizerLaneModelPresentation()
+    }
+    if (state.repoSession) {
+      syncPromptLabel(state.repoSession.attached ? state.repoSession.repoName : null)
+    }
+  } catch {
+    // ignore silent refresh failures
+  }
+}
+
 async function loadShellState() {
   try {
     const state = await desktopWindow.sentraDesktop?.getShellState?.()
@@ -2685,6 +2762,10 @@ async function loadShellState() {
     if (state?.optimizerLaneStates) {
       optimizerLaneStates = state.optimizerLaneStates
       syncOptimizerLaneModelPresentation()
+    }
+
+    if (state?.repoSession?.attached) {
+      syncPromptLabel(state.repoSession.repoName)
     }
 
     // Raw badge labels from the main process (for example the FTDR score) are never
@@ -2836,25 +2917,35 @@ function runCopyCommand(container: HTMLElement) {
 
 async function runKeyCommand(container: HTMLElement, rest: string) {
   const parts = rest.split(/\s+/).filter(Boolean)
-  const provider = (parts[0] ?? '').toUpperCase()
-  const apiKey = parts.slice(1).join(' ')
+  const first = (parts[0] ?? '').toUpperCase()
+  const isDelete = first === 'DELETE' || first === 'RM' || first === 'REMOVE'
+  const provider = isDelete ? (parts[1] ?? '').toUpperCase() : first
+  const apiKey = isDelete ? '' : parts.slice(1).join(' ')
 
   const invocation: DesktopInvocation =
-    provider && apiKey
+    isDelete && provider
       ? {
           channel: 'desktop:command',
           payload: {
-            command: 'provider:save',
-            payload: { provider, apiKey },
+            command: 'provider:delete',
+            payload: { provider },
           },
         }
-      : {
-          channel: 'desktop:command',
-          payload: {
-            command: 'provider:list',
-            payload: {},
-          },
-        }
+      : provider && apiKey
+        ? {
+            channel: 'desktop:command',
+            payload: {
+              command: 'provider:save',
+              payload: { provider, apiKey },
+            },
+          }
+        : {
+            channel: 'desktop:command',
+            payload: {
+              command: 'provider:list',
+              payload: {},
+            },
+          }
 
   // Reference: `ok    provider=openai saved`; a listing prints each provider's key
   // source in label columns. The result payload is never echoed as JSON.
@@ -2864,7 +2955,11 @@ async function runKeyCommand(container: HTMLElement, rest: string) {
       invocation.channel,
       invocation.payload
     )
-    if (provider && apiKey) {
+    if (isDelete && provider) {
+      await refreshShellStateSilent()
+      appendConsoleLine(container, 'sys', strings.providerKeyDeleted(provider))
+    } else if (provider && apiKey) {
+      await refreshShellStateSilent()
       appendConsoleLine(container, 'sys', strings.providerKeySaved(provider))
     } else {
       const providers =
@@ -2880,6 +2975,392 @@ async function runKeyCommand(container: HTMLElement, rest: string) {
         flags.length > 0 ? `[DONE] ${formatLabelColumns(flags)}` : strings.providerKeysNone
       )
     }
+  } catch (error) {
+    appendConsoleLine(container, 'sys', `[ERROR] ${formatDesktopErrorMessage(error)}`)
+  } finally {
+    setExecutionState(false)
+    input?.focus()
+  }
+}
+
+function normalizeProviderAlias(raw: string): DesktopLLMProvider | null {
+  const token = raw.trim().toLowerCase()
+  if (!token) return null
+  if (token === 'claude' || token === 'anthropic') return 'CLAUDE'
+  if (token === 'claude-cli' || token === 'claude_cli' || token === 'cli') return 'CLAUDE_CLI'
+  if (token === 'openai' || token === 'gpt') return 'OPENAI'
+  if (token === 'grok' || token === 'xai') return 'GROK'
+  if (token === 'mistral') return 'MISTRAL'
+  if (token === 'qwen') return 'QWEN'
+  return null
+}
+
+async function runModelCommand(container: HTMLElement, rest: string) {
+  const trimmed = rest.trim()
+  setExecutionState(true)
+  try {
+    if (!trimmed) {
+      const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+        command: 'config:get',
+        payload: {},
+      })
+      const shellState = isObjectRecord(res) && isObjectRecord(res.shellState) ? res.shellState : null
+      const prov =
+        typeof shellState?.preferredProvider === 'string'
+          ? shellState.preferredProvider
+          : (currentProvider ?? 'CLAUDE')
+      const mod =
+        typeof shellState?.preferredModel === 'string'
+          ? shellState.preferredModel
+          : currentModelLabel
+      appendConsoleLine(container, 'sys', strings.modelUpdated(prov, mod))
+      return
+    }
+
+    const parts = trimmed.split(/\s+/).filter(Boolean)
+    const maybeProvider = parts.length > 1 ? normalizeProviderAlias(parts[0]) : null
+    const provider = maybeProvider ?? undefined
+    const model = maybeProvider ? parts.slice(1).join(' ') : parts[0]
+
+    const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+      command: 'config:set-model',
+      payload: {
+        ...(provider ? { provider } : {}),
+        model,
+      },
+    })
+    await refreshShellStateSilent()
+    const resolvedProvider =
+      isObjectRecord(res) && typeof res.provider === 'string' ? res.provider : (provider ?? 'CLAUDE')
+    const resolvedModel =
+      isObjectRecord(res) && typeof res.model === 'string' ? res.model : model
+    appendConsoleLine(container, 'sys', strings.modelUpdated(resolvedProvider, resolvedModel))
+  } catch (error) {
+    appendConsoleLine(container, 'sys', `[ERROR] ${formatDesktopErrorMessage(error)}`)
+  } finally {
+    setExecutionState(false)
+    input?.focus()
+  }
+}
+
+async function runProviderCommand(container: HTMLElement, rest: string) {
+  const trimmed = rest.trim()
+  setExecutionState(true)
+  try {
+    if (!trimmed) {
+      const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+        command: 'config:get',
+        payload: {},
+      })
+      const shellState = isObjectRecord(res) && isObjectRecord(res.shellState) ? res.shellState : null
+      const prov =
+        typeof shellState?.preferredProvider === 'string'
+          ? shellState.preferredProvider
+          : (currentProvider ?? 'none')
+      const mod =
+        typeof shellState?.preferredModel === 'string'
+          ? shellState.preferredModel
+          : currentModelLabel
+      appendConsoleLine(container, 'sys', strings.providerSwitched(prov, mod))
+      return
+    }
+
+    const target = normalizeProviderAlias(trimmed)
+    if (!target) {
+      appendConsoleLine(
+        container,
+        'sys',
+        '[ERROR] provider accepts: claude, claude-cli, openai, grok, mistral, qwen.'
+      )
+      return
+    }
+
+    const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+      command: 'config:set-provider',
+      payload: { provider: target },
+    })
+    await refreshShellStateSilent()
+    const shellState = isObjectRecord(res) && isObjectRecord(res.shellState) ? res.shellState : null
+    const model =
+      typeof shellState?.preferredModel === 'string' ? shellState.preferredModel : currentModelLabel
+    appendConsoleLine(container, 'sys', strings.providerSwitched(target, model))
+  } catch (error) {
+    appendConsoleLine(container, 'sys', `[ERROR] ${formatDesktopErrorMessage(error)}`)
+  } finally {
+    setExecutionState(false)
+    input?.focus()
+  }
+}
+
+async function runHotkeyCommand(container: HTMLElement, rest: string) {
+  const trimmed = rest.trim()
+  setExecutionState(true)
+  try {
+    if (!trimmed) {
+      const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+        command: 'config:get',
+        payload: {},
+      })
+      const cfg = isObjectRecord(res) && isObjectRecord(res.config) ? res.config : null
+      const hk = typeof cfg?.hotkey === 'string' ? cfg.hotkey : 'CommandOrControl+Alt+P'
+      appendConsoleLine(container, 'sys', `[DONE] hotkey=${hk}`)
+      return
+    }
+
+    const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+      command: 'config:set-hotkey',
+      payload: { hotkey: trimmed },
+    })
+    const hk = isObjectRecord(res) && typeof res.hotkey === 'string' ? res.hotkey : trimmed
+    const reg = isObjectRecord(res) && res.registered === true
+    appendConsoleLine(container, 'sys', strings.hotkeyUpdated(hk, reg))
+  } catch (error) {
+    appendConsoleLine(container, 'sys', `[ERROR] ${formatDesktopErrorMessage(error)}`)
+  } finally {
+    setExecutionState(false)
+    input?.focus()
+  }
+}
+
+async function executeTemplateTestDrive(
+  container: HTMLElement,
+  template: string,
+  values: Record<string, string>
+) {
+  setExecutionState(true)
+  const started = Date.now()
+  appendConsoleLine(container, 'sys', strings.testDrivePending)
+  try {
+    const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+      command: 'template:test-drive',
+      payload: {
+        template,
+        values,
+        ...(currentProvider ? { provider: currentProvider } : {}),
+      },
+    })
+    const output = isObjectRecord(res) && typeof res.output === 'string' ? res.output : ''
+    appendConsoleLine(container, 'agent', output || '[No output returned]', {
+      copyText: output,
+    })
+    appendConsoleLine(
+      container,
+      'sys',
+      strings.finishedIn(Math.round((Date.now() - started) / 1000))
+    )
+  } catch (error) {
+    appendConsoleLine(container, 'sys', `[ERROR] ${formatDesktopErrorMessage(error)}`)
+  } finally {
+    setExecutionState(false)
+    input?.focus()
+  }
+}
+
+async function startTemplateTestDrive(container: HTMLElement) {
+  if (!lastPromptTemplate) {
+    appendConsoleLine(container, 'sys', strings.testDriveNoTemplate)
+    return
+  }
+
+  if (lastPromptTemplate.variables.length === 0) {
+    await executeTemplateTestDrive(container, lastPromptTemplate.template, {})
+    return
+  }
+
+  pendingTestDriveRound = {
+    template: lastPromptTemplate.template,
+    variables: lastPromptTemplate.variables,
+    answers: [],
+  }
+  appendConsoleLine(
+    container,
+    'sys',
+    strings.testDriveHeading(1, pendingTestDriveRound.variables.length, pendingTestDriveRound.variables[0])
+  )
+  appendConsoleLine(container, 'sys', strings.testDriveHint)
+}
+
+async function answerTestDriveVariable(
+  container: HTMLElement,
+  round: TemplateTestDriveRound,
+  value: string
+) {
+  if (value.toLowerCase() === strings.clarificationSkipWord) {
+    pendingTestDriveRound = null
+    appendConsoleLine(container, 'sys', strings.testDriveSkipped)
+    return
+  }
+
+  round.answers.push(value)
+  if (round.answers.length < round.variables.length) {
+    const idx = round.answers.length
+    appendConsoleLine(
+      container,
+      'sys',
+      strings.testDriveHeading(idx + 1, round.variables.length, round.variables[idx])
+    )
+    appendConsoleLine(container, 'sys', strings.testDriveHint)
+    return
+  }
+
+  pendingTestDriveRound = null
+  const values: Record<string, string> = {}
+  for (let i = 0; i < round.variables.length; i += 1) {
+    values[round.variables[i]] = round.answers[i] ?? ''
+  }
+  await executeTemplateTestDrive(container, round.template, values)
+}
+
+async function runSendCommand(container: HTMLElement, rest: string) {
+  if (!lastRunRecord) {
+    appendConsoleLine(container, 'sys', strings.noOutputToSend)
+    return
+  }
+
+  const trimmed = rest.trim()
+  const parts = trimmed ? trimmed.split(/\s+/) : []
+  const head = (parts[0] ?? '').toLowerCase()
+  const target: 'file' | 'claude-cli' = head === 'claude' ? 'claude-cli' : 'file'
+  const rawDir =
+    head === 'claude' || head === 'file' ? parts.slice(1).join(' ').trim() : trimmed
+  const destinationDir = rawDir ? stripQuotes(rawDir) : undefined
+
+  setExecutionState(true)
+  try {
+    const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+      command: 'artifact:dispatch',
+      payload: {
+        target,
+        content: lastRunRecord.outputText,
+        title: lastRunRecord.rawInput,
+        outputKind: lastRunRecord.outputKind,
+        ...(destinationDir ? { destinationDir } : {}),
+      },
+    })
+    const filePath =
+      isObjectRecord(res) && typeof res.filePath === 'string' ? res.filePath : 'exported.md'
+    const launched = isObjectRecord(res) && res.launched === true
+    appendConsoleLine(
+      container,
+      'sys',
+      target === 'claude-cli' && launched
+        ? strings.sendLaunchedClaudeNotice(filePath)
+        : strings.sendExportedNotice(filePath)
+    )
+  } catch (error) {
+    appendConsoleLine(container, 'sys', `[ERROR] ${formatDesktopErrorMessage(error)}`)
+  } finally {
+    setExecutionState(false)
+    input?.focus()
+  }
+}
+
+function readRepoSummaryFromResult(result: unknown): DesktopRepoSessionSummary {
+  if (!isObjectRecord(result)) {
+    return { attached: false, repoPath: null, repoName: null }
+  }
+  return {
+    attached: result.attached === true,
+    repoPath: typeof result.repoPath === 'string' ? result.repoPath : null,
+    repoName: typeof result.repoName === 'string' ? result.repoName : null,
+    branch: typeof result.branch === 'string' ? result.branch : undefined,
+    projectName: typeof result.projectName === 'string' ? result.projectName : undefined,
+    technologies: Array.isArray(result.technologies)
+      ? result.technologies.filter((t): t is string => typeof t === 'string')
+      : [],
+  }
+}
+
+async function runRepoCommand(container: HTMLElement, rest: string) {
+  const trimmed = rest.trim()
+  const lower = trimmed.toLowerCase()
+  setExecutionState(true)
+  try {
+    if (!trimmed) {
+      const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+        command: 'repo:status',
+        payload: {},
+      })
+      const summary = readRepoSummaryFromResult(res)
+      syncPromptLabel(summary.attached ? summary.repoName : null)
+      appendConsoleLine(
+        container,
+        'sys',
+        summary.attached && summary.repoName
+          ? strings.repoAttachedLine(summary.repoName, summary.branch, summary.technologies)
+          : strings.repoNoneAttached
+      )
+      return
+    }
+
+    if (lower === 'clear' || lower === 'off' || lower === 'detach') {
+      await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+        command: 'repo:clear',
+        payload: {},
+      })
+      syncPromptLabel(null)
+      appendConsoleLine(container, 'sys', strings.repoDetachedLine)
+      return
+    }
+
+    if (lower === 'pick') {
+      const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+        command: 'repo:pick',
+        payload: {},
+      })
+      if (isObjectRecord(res) && res.canceled === true) {
+        appendConsoleLine(container, 'sys', strings.repoPickCanceled)
+        return
+      }
+      const summary = readRepoSummaryFromResult(res)
+      syncPromptLabel(summary.attached ? summary.repoName : null)
+      if (summary.attached && summary.repoName) {
+        appendConsoleLine(
+          container,
+          'sys',
+          strings.repoAttachedLine(summary.repoName, summary.branch, summary.technologies)
+        )
+      }
+      return
+    }
+
+    const targetPath = stripQuotes(trimmed)
+    const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+      command: 'repo:attach',
+      payload: { path: targetPath },
+    })
+    const summary = readRepoSummaryFromResult(res)
+    syncPromptLabel(summary.attached ? summary.repoName : null)
+    appendConsoleLine(
+      container,
+      'sys',
+      summary.attached && summary.repoName
+        ? strings.repoAttachedLine(summary.repoName, summary.branch, summary.technologies)
+        : strings.repoNoneAttached
+    )
+  } catch (error) {
+    appendConsoleLine(container, 'sys', `[ERROR] ${formatDesktopErrorMessage(error)}`)
+  } finally {
+    setExecutionState(false)
+    input?.focus()
+  }
+}
+
+async function runContextCommand(container: HTMLElement, rest: string) {
+  const refresh = rest.trim().toLowerCase() === 'refresh'
+  setExecutionState(true)
+  try {
+    const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
+      command: 'repo:context',
+      payload: { refresh },
+    })
+    const block =
+      isObjectRecord(res) && typeof res.contextBlock === 'string' ? res.contextBlock.trim() : ''
+    if (!block) {
+      appendConsoleLine(container, 'sys', strings.repoContextEmpty)
+      return
+    }
+    appendConsoleLine(container, 'agent', block, { copyText: block })
   } catch (error) {
     appendConsoleLine(container, 'sys', `[ERROR] ${formatDesktopErrorMessage(error)}`)
   } finally {
@@ -3208,6 +3689,28 @@ async function runConsoleInput(container: HTMLElement, value: string) {
     case 'key':
       await runKeyCommand(container, rest)
       return
+    case 'model':
+      await runModelCommand(container, rest)
+      return
+    case 'provider':
+      await runProviderCommand(container, rest)
+      return
+    case 'hotkey':
+      await runHotkeyCommand(container, rest)
+      return
+    case 'test':
+      await startTemplateTestDrive(container)
+      return
+    case 'send':
+      await runSendCommand(container, rest)
+      return
+    case 'repo':
+    case 'cd':
+      await runRepoCommand(container, rest)
+      return
+    case 'context':
+      await runContextCommand(container, rest)
+      return
     case 'brief':
       await runPromptCommand(container, 'optimize', 'CODING_BRIEF', stripQuotes(rest))
       return
@@ -3358,8 +3861,9 @@ async function execute() {
 
   const value = input.value.trim()
   const round = pendingClarificationRound
-  // Enter on an empty line is an answer ("keep") only while a question is pending.
-  if (!value && !round) {
+  const testRound = pendingTestDriveRound
+  // Enter on an empty line is an answer ("keep") only while a question or test-drive is pending.
+  if (!value && !round && !testRound) {
     return
   }
 
@@ -3372,8 +3876,13 @@ async function execute() {
     if (round && value.startsWith('/')) {
       pendingClarificationRound = null
       await runConsoleInput(display, value)
+    } else if (testRound && value.startsWith('/')) {
+      pendingTestDriveRound = null
+      await runConsoleInput(display, value)
     } else if (round) {
       await answerClarification(display, round, value)
+    } else if (testRound) {
+      await answerTestDriveVariable(display, testRound, value)
     } else {
       await runConsoleInput(display, value)
     }
@@ -3423,6 +3932,10 @@ if (display) {
 }
 setExecutionState(false)
 void loadShellState()
+desktopWindow.sentraDesktop?.onStream?.('window:summoned', () => {
+  input?.focus()
+  input?.select()
+})
 
 const NODRAG_SELECTOR = 'button, input, a, label, pre, .transcript, .tx-action'
 

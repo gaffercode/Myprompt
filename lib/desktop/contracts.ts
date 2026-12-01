@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 import { type TransformRequestSchema } from '@/lib/transform/schemas'
 import {
+  LLMProviderNameSchema,
+  OutputKindSchema,
   type EvaluateRequestSchema,
   type OptimizeRequestSchema,
   TemplateCategorySchema,
@@ -27,6 +29,17 @@ export const DesktopCommandIdSchema = z.enum([
   'provider:list',
   'provider:save',
   'provider:delete',
+  'config:get',
+  'config:set-model',
+  'config:set-provider',
+  'config:set-hotkey',
+  'template:test-drive',
+  'artifact:dispatch',
+  'repo:attach',
+  'repo:status',
+  'repo:context',
+  'repo:clear',
+  'repo:pick',
   'usage:summary',
   'subscription:upgrade',
   'auth:login',
@@ -84,6 +97,44 @@ export const DesktopCommandEnvelopeSchema = z.object({
   command: DesktopCommandIdSchema,
   payload: z.unknown().optional(),
   accessToken: z.string().optional(),
+})
+
+export const DesktopConfigSetModelPayloadSchema = z.object({
+  provider: LLMProviderNameSchema.optional(),
+  model: z.string().trim().min(1).max(120),
+})
+
+export const DesktopConfigSetProviderPayloadSchema = z.object({
+  provider: LLMProviderNameSchema.refine(
+    (provider) => provider !== 'LOCAL',
+    'LOCAL is not supported as an active desktop remote provider'
+  ),
+})
+
+export const DesktopConfigSetHotkeyPayloadSchema = z.object({
+  hotkey: z.string().trim().min(1).max(80),
+})
+
+export const DesktopTemplateTestDrivePayloadSchema = z.object({
+  template: z.string().min(1).max(50_000),
+  values: z.record(z.string(), z.string().max(10_000)).default({}),
+  provider: LLMProviderNameSchema.optional(),
+})
+
+export const DesktopArtifactDispatchPayloadSchema = z.object({
+  target: z.enum(['file', 'claude-cli']).default('file'),
+  content: z.string().min(1).max(100_000),
+  title: z.string().max(120).optional(),
+  destinationDir: z.string().max(500).optional(),
+  outputKind: OutputKindSchema.optional(),
+})
+
+export const DesktopRepoAttachPayloadSchema = z.object({
+  path: z.string().trim().min(1).max(500),
+})
+
+export const DesktopRepoContextPayloadSchema = z.object({
+  refresh: z.boolean().optional(),
 })
 
 export type DesktopCommandId = z.infer<typeof DesktopCommandIdSchema>

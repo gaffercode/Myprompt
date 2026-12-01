@@ -18,6 +18,7 @@ interface OptimizePromptParams {
   targetLlm: LLMProviderName
   optimizerLane?: OptimizeLane
   templateContext?: string
+  repoContext?: string
 }
 
 interface EvaluatePromptParams {
@@ -286,6 +287,7 @@ export function buildOptimizeUserPrompt(params: OptimizePromptParams): string {
     targetLlm,
     optimizerLane = 'DEEP',
     templateContext,
+    repoContext,
   } = params
 
   const operatorPriorities = buildOperatorPriorities(rawIdea, taskType)
@@ -320,6 +322,10 @@ SETTINGS:
 
   if (operatorPriorities) {
     prompt += `\n\n${operatorPriorities}`
+  }
+
+  if (repoContext?.trim()) {
+    prompt += `\n\nVERIFIED REPOSITORY CONTEXT (from disk):\n${repoContext.trim()}`
   }
 
   prompt += `\n\n${qualityRoutingGuidance}`
@@ -439,10 +445,15 @@ truncation flag.`
 export function buildCodingBriefUserPrompt(params: {
   rawIdea: string
   refinement?: CodingBriefRefinement
+  repoContext?: string
 }): string {
-  const { rawIdea, refinement } = params
+  const { rawIdea, refinement, repoContext } = params
+  const repoBlock = repoContext?.trim()
+    ? `\n\nVERIFIED REPOSITORY CONTEXT (from disk):\n${repoContext.trim()}`
+    : ''
+
   if (!refinement) {
-    return `RAW IDEA: "${rawIdea}"
+    return `RAW IDEA: "${rawIdea}"${repoBlock}
 
 Return the Coding Brief now.`
   }
@@ -451,7 +462,7 @@ Return the Coding Brief now.`
   const answered = refinement.clarifications.filter(
     (item) => item.answer !== null && item.answer.trim() !== ''
   )
-  return `RAW IDEA: "${rawIdea}"
+  return `RAW IDEA: "${rawIdea}"${repoBlock}
 
 PREVIOUS BRIEF:
 ${refinement.previousBrief}
@@ -468,14 +479,20 @@ Return the refined Coding Brief now.`
 // takes no Optimizer settings. Like the notebook, it is sent with no system prompt. The closing
 // steering replaces the notebook's former assistant prefill, which current Claude models reject.
 
-export function buildPromptTemplateUserPrompt(params: { rawIdea: string }): string {
+export function buildPromptTemplateUserPrompt(params: {
+  rawIdea: string
+  repoContext?: string
+}): string {
   const { task, variables } = splitTemplateVariables(params.rawIdea)
   let steering =
     'Start your response directly with the <Inputs> block. Do not include any preamble, commentary, or text before it.'
   if (variables.length > 0) {
     steering += `\nYour <Inputs> block, and the prompt template you write in <Instructions>, must use exactly these input variables and no others: ${variables.map((name) => `{$${name}}`).join(', ')}.`
   }
-  return `${METAPROMPT.replace('{{TASK}}', () => task)}
+  const repoBlock = params.repoContext?.trim()
+    ? `\n\nVERIFIED REPOSITORY CONTEXT (from disk):\n${params.repoContext.trim()}`
+    : ''
+  return `${METAPROMPT.replace('{{TASK}}', () => task)}${repoBlock}
 
 ${steering}`
 }

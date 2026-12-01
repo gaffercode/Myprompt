@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 export const LLMProviderNameSchema = z.enum([
   'CLAUDE',
+  'CLAUDE_CLI',
   'OPENAI',
   'MISTRAL',
   'QWEN',
@@ -102,6 +103,7 @@ export const OptimizeRequestSchema = z.object({
   outputKind: OutputKindSchema.optional(),
   templateSlug: z.string().optional(),
   apiKey: z.string().optional(),
+  repoContext: z.string().max(4_000).optional(),
   // Coding Brief only: edit the delivered brief with the user's answers (P5).
   refinement: CodingBriefRefinementSchema.optional(),
 })
@@ -125,8 +127,8 @@ export const ProviderKeyStatusSchema = z.object({
 export type ProviderKeyStatus = z.infer<typeof ProviderKeyStatusSchema>
 
 const NonLocalProviderSchema = LLMProviderNameSchema.refine(
-  (provider) => provider !== 'LOCAL',
-  'Local provider does not use API keys'
+  (provider) => provider !== 'LOCAL' && provider !== 'CLAUDE_CLI',
+  'Local and CLI providers do not use API keys'
 )
 
 export const ProviderKeyListResponseSchema = z.object({

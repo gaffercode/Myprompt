@@ -4,13 +4,19 @@ import path from 'node:path'
 import { parseEnv } from 'node:util'
 
 import { loadEnvConfig } from '@next/env'
-import { app, BrowserWindow, ipcMain, screen } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, safeStorage, screen } from 'electron'
 
 import { registerAuthIpc } from './ipc/auth'
 import { registerCoreIpc } from './ipc/core'
 import { registerWorkspaceIpc } from './ipc/workspace'
 
 import { DEFAULT_MODEL_MAP } from '@/lib/constants'
+import {
+  DEFAULT_DESKTOP_HOTKEY,
+  hydrateProcessEnvFromLocalConfig,
+  type LocalVaultCryptoAdapter,
+} from '@/lib/desktop/local-config-store'
+import { createRepoSessionManager, parseLaunchRepoArg } from '@/lib/desktop/repo-session'
 import { loadDesktopSession } from '@/lib/desktop/session-store'
 import { getAvailableProviders, getScopedProviderOverrides } from '@/lib/llm/provider-registry'
 import {
@@ -55,6 +61,9 @@ const DESKTOP_ENV_OVERRIDE_KEYS = [
   'EVALUATOR_OPENAI_MODEL',
   'XAI_API_KEY',
   'ANTHROPIC_API_KEY',
+  'ANTHROPIC_MODEL',
+  'SENTRA_CLAUDE_CLI',
+  'CLAUDE_CLI_MODEL',
   'MISTRAL_API_KEY',
   'QWEN_API_KEY',
   'SENTRA_DESKTOP_PROVIDER',
@@ -91,7 +100,7 @@ function loadDesktopEnv() {
 
 loadDesktopEnv()
 
-type DesktopProviderName = 'CLAUDE' | 'OPENAI' | 'MISTRAL' | 'QWEN' | 'GROK'
+type DesktopProviderName = 'CLAUDE' | 'CLAUDE_CLI' | 'OPENAI' | 'MISTRAL' | 'QWEN' | 'GROK'
 
 interface DesktopShellProviderState {
   modelChip: string
@@ -157,8 +166,19 @@ function buildOpenAiLaneState(lane: DesktopOptimizerLane) {
 }
 
 function getPreferredLoadedProvider(): DesktopProviderName | null {
-  // Claude-first: Anthropic wins whenever its key is loaded.
+  const configured = process.env.SENTRA_DESKTOP_PROVIDER?.trim().toUpperCase()
+  const available = getAvailableProviders()
+  if (
+    configured &&
+    configured !== 'LOCAL' &&
+    available.includes(configured as DesktopProviderName)
+  ) {
+    return configured as DesktopProviderName
+  }
+
+  // Claude-first: Anthropic API wins, then opt-in Claude CLI, then remaining providers.
   if (process.env.ANTHROPIC_API_KEY?.trim()) return 'CLAUDE'
+  if (process.env.SENTRA_CLAUDE_CLI?.trim() === '1') return 'CLAUDE_CLI'
   if (process.env.XAI_API_KEY?.trim()) return 'GROK'
   if (process.env.OPENAI_API_KEY?.trim()) return 'OPENAI'
   if (process.env.MISTRAL_API_KEY?.trim()) return 'MISTRAL'
@@ -221,10 +241,21 @@ function getShellProviderState(): DesktopShellProviderState {
   }
 
   if (providerReadiness.activeProvider === 'CLAUDE') {
+    const model = process.env.ANTHROPIC_MODEL?.trim() || DEFAULT_MODEL_MAP.CLAUDE
     return {
       preferredProvider: 'CLAUDE',
-      preferredModel: 'claude-sonnet-4',
+      preferredModel: model,
       modelChip: 'claude-ready',
+      providerReadiness,
+    }
+  }
+
+  if (providerReadiness.activeProvider === 'CLAUDE_CLI') {
+    const model = process.env.CLAUDE_CLI_MODEL?.trim() || DEFAULT_MODEL_MAP.CLAUDE_CLI
+    return {
+      preferredProvider: 'CLAUDE_CLI',
+      preferredModel: model,
+      modelChip: 'claude-cli-ready',
       providerReadiness,
     }
   }
@@ -271,7 +302,8 @@ function appendDesktopEnvWarning() {
   const hasAnyDesktopProvider =
     process.env.XAI_API_KEY?.trim() ||
     process.env.OPENAI_API_KEY?.trim() ||
-    process.env.ANTHROPIC_API_KEY?.trim()
+    process.env.ANTHROPIC_API_KEY?.trim() ||
+    process.env.SENTRA_CLAUDE_CLI?.trim() === '1'
 
   if (hasAnyDesktopProvider) {
     return
@@ -470,12 +502,95 @@ function createWindow() {
   })
 }
 
-app.whenReady().then(() => {
+function resolveDesktopConfigFilePath() {
+  const baseDir =
+    typeof app.getPath === 'function'
+      ? app.getPath('userData')
+      : path.join(resolveDesktopProjectDir(), '.desktop-runtime')
+
+  return path.join(baseDir, 'sentra-desktop-config.json')
+}
+
+function getSafeStorageCryptoAdapter(): LocalVaultCryptoAdapter {
+  return {
+    isEncryptionAvailable: () => {
+      try {
+        return safeStorage.isEncryptionAvailable()
+      } catch {
+        return false
+      }
+    },
+    encryptString: (plain) => safeStorage.encryptString(plain),
+    decryptString: (cipher) => safeStorage.decryptString(cipher),
+  }
+}
+
+let activeHotkey: string = DEFAULT_DESKTOP_HOTKEY
+
+function togglePopupWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    return
+  }
+
+  if (mainWindow.isVisible() && mainWindow.isFocused() && !mainWindow.isMinimized()) {
+    mainWindow.hide()
+    return
+  }
+
+  if (mainWindow.isMinimized()) {
+    mainWindow.restore()
+  }
+  mainWindow.show()
+  mainWindow.focus()
+  mainWindow.webContents.send('window:summoned', {})
+}
+
+function registerDesktopHotkey(accelerator: string): { registered: boolean; hotkey: string } {
+  const target = accelerator.trim() || DEFAULT_DESKTOP_HOTKEY
+  if (isSmokeMode || process.env.NODE_ENV === 'test') {
+    activeHotkey = target
+    return { registered: false, hotkey: target }
+  }
+
+  try {
+    if (activeHotkey && globalShortcut.isRegistered(activeHotkey)) {
+      globalShortcut.unregister(activeHotkey)
+    }
+  } catch {
+    // ignore unregister error
+  }
+
+  try {
+    const ok = globalShortcut.register(target, togglePopupWindow)
+    if (ok) {
+      activeHotkey = target
+    }
+    return { registered: ok, hotkey: activeHotkey }
+  } catch {
+    return { registered: false, hotkey: activeHotkey }
+  }
+}
+
+app.whenReady().then(async () => {
+  const desktopConfigPath = resolveDesktopConfigFilePath()
+  const localConfig = hydrateProcessEnvFromLocalConfig(
+    desktopConfigPath,
+    getSafeStorageCryptoAdapter()
+  )
+  activeHotkey = localConfig.hotkey
+
+  const repoSession = createRepoSessionManager()
+  const launchRepo = parseLaunchRepoArg(process.argv, process.env)
+  if (launchRepo) {
+    await repoSession.attach(launchRepo).catch(() => undefined)
+  }
+
   registerWorkspaceIpc(resolveDesktopWorkspaceFilePath())
 
   ipcMain.handle('app:get-shell-state', async () => {
     const providerState = getShellProviderState()
     const badges = await buildShellBadges(providerState)
+    const repoSummary = repoSession.getSummary()
 
     return {
       appName: 'Sentra Prompt Console',
@@ -483,6 +598,8 @@ app.whenReady().then(() => {
       preferredModel: providerState.preferredModel,
       preferredProvider: providerState.preferredProvider,
       providerReadiness: providerState.providerReadiness,
+      hotkey: activeHotkey,
+      ...(repoSummary.attached ? { repoSession: repoSummary } : {}),
       ...(providerState.optimizerLaneStates
         ? { optimizerLaneStates: providerState.optimizerLaneStates }
         : {}),
@@ -593,7 +710,32 @@ app.whenReady().then(() => {
   })
 
   registerAuthIpc()
-  registerCoreIpc()
+  registerCoreIpc({
+    configFilePath: desktopConfigPath,
+    onHotkeyChange: registerDesktopHotkey,
+    getShellProviderState,
+    repoSession,
+    pickRepoDirectory: async () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return null
+      const result = await dialog.showOpenDialog(mainWindow, {
+        title: 'Select Repository Folder',
+        properties: ['openDirectory'],
+      })
+      if (result.canceled || result.filePaths.length === 0) {
+        return null
+      }
+      return result.filePaths[0] ?? null
+    },
+  })
   appendDesktopEnvWarning()
   createWindow()
+  registerDesktopHotkey(activeHotkey)
+})
+
+app.on('will-quit', () => {
+  try {
+    globalShortcut.unregisterAll()
+  } catch {
+    // ignore cleanup errors
+  }
 })

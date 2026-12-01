@@ -1,6 +1,7 @@
 // Drferdi Transformer Engine V2 — Provider Registry
 import { OPENROUTER_LANE_MODEL_FALLBACKS } from './constants'
 import { AnthropicProvider } from './providers/anthropic'
+import { ClaudeCliProvider } from './providers/claude-cli'
 import { GrokProvider } from './providers/grok'
 import { LocalProvider } from './providers/local'
 import { MistralProvider } from './providers/mistral'
@@ -15,6 +16,7 @@ const providerConstructors: Record<
   new (config: ProviderConfig) => LLMProviderAdapter
 > = {
   CLAUDE: AnthropicProvider,
+  CLAUDE_CLI: ClaudeCliProvider,
   OPENAI: OpenAIProvider,
   MISTRAL: MistralProvider,
   QWEN: QwenProvider,
@@ -24,6 +26,7 @@ const providerConstructors: Record<
 
 const envKeyMap: Record<LLMProviderName, string> = {
   CLAUDE: 'ANTHROPIC_API_KEY',
+  CLAUDE_CLI: 'SENTRA_CLAUDE_CLI',
   OPENAI: 'OPENAI_API_KEY',
   MISTRAL: 'MISTRAL_API_KEY',
   QWEN: 'QWEN_API_KEY',
@@ -68,7 +71,7 @@ export function getProvider(
 
   const resolvedKey = apiKey || process.env[envKeyMap[name]] || ''
 
-  if (!resolvedKey && name !== 'LOCAL') {
+  if (!resolvedKey && name !== 'LOCAL' && name !== 'CLAUDE_CLI') {
     throw new Error(
       `No API key provided for ${name}. Set ${envKeyMap[name]} or provide an API key.`
     )
@@ -80,7 +83,13 @@ export function getProvider(
 export function getAvailableProviders(): LLMProviderName[] {
   const available: LLMProviderName[] = []
   for (const [name, envKey] of Object.entries(envKeyMap)) {
-    if (name === 'LOCAL' || process.env[envKey]) {
+    if (name === 'LOCAL') {
+      available.push('LOCAL')
+    } else if (name === 'CLAUDE_CLI') {
+      if (process.env.SENTRA_CLAUDE_CLI?.trim() === '1') {
+        available.push('CLAUDE_CLI')
+      }
+    } else if (process.env[envKey]?.trim()) {
       available.push(name as LLMProviderName)
     }
   }
@@ -92,6 +101,16 @@ export function getScopedProviderOverrides(
   scope: ProviderRuntimeScope,
   optimizerLane?: OptimizeLane
 ): Pick<ProviderConfig, 'model' | 'baseUrl'> {
+  if (provider === 'CLAUDE') {
+    const model = process.env.ANTHROPIC_MODEL?.trim()
+    return model ? { model } : {}
+  }
+
+  if (provider === 'CLAUDE_CLI') {
+    const model = process.env.CLAUDE_CLI_MODEL?.trim()
+    return model ? { model } : {}
+  }
+
   if (provider !== 'OPENAI') {
     return {}
   }

@@ -12,9 +12,13 @@ type DesktopProviderCommandPayload = {
 
 function requireProvider(
   payload: DesktopProviderCommandPayload
-): Exclude<LLMProviderName, 'LOCAL'> {
-  if (typeof payload.provider !== 'string' || payload.provider === 'LOCAL') {
-    throw new Error('Provider is required.')
+): Exclude<LLMProviderName, 'LOCAL' | 'CLAUDE_CLI'> {
+  if (
+    typeof payload.provider !== 'string' ||
+    payload.provider === 'LOCAL' ||
+    payload.provider === 'CLAUDE_CLI'
+  ) {
+    throw new Error('Provider API key is not used for this provider.')
   }
 
   return payload.provider

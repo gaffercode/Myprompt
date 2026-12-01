@@ -68,11 +68,19 @@ export const bareCommandCatalog: Array<{ usage: string; summary: string }> = [
   { usage: 'super <text>', summary: 'Build a Super Prompt from a raw idea' },
   { usage: 'template [VARS] <task>', summary: 'Build a reusable {{VAR}} prompt template (Metaprompt)' },
   { usage: 'transform <text>', summary: 'Wrap a raw prompt in a deterministic scaffold' },
+  { usage: 'repo [path|pick|clear]', summary: 'Attach, pick, inspect, or detach a local repository' },
+  { usage: 'cd <path>', summary: 'Attach a local repository directory as active context' },
+  { usage: 'context [refresh]', summary: 'Show or refresh the active repository context' },
   { usage: 'lane <interactive|deep>', summary: 'Choose the optimizer lane' },
   { usage: 'profile <default|claude|codex|gemini|grok>', summary: 'Choose the compiler profile' },
   { usage: 'effort <low|medium|high|xhigh|max>', summary: 'Choose the transform effort level' },
   { usage: 'log', summary: 'Show recent runs and saved benchmarks' },
   { usage: 'key <PROVIDER> <apiKey>', summary: 'Save a provider key, or show key status' },
+  { usage: 'provider <name>', summary: 'Switch active provider (claude, claude-cli, openai, grok)' },
+  { usage: 'model <name|default>', summary: 'Set or reset active provider model override' },
+  { usage: 'hotkey <accelerator>', summary: 'Set global summon shortcut (default Ctrl+Alt+P)' },
+  { usage: 'test', summary: 'Test-drive the latest prompt template with sample values' },
+  { usage: 'send [claude] [dir]', summary: 'Export latest output to .md or open in Claude CLI' },
   { usage: 'stat', summary: 'Show desktop process telemetry once' },
   { usage: 'mode', summary: 'Show the active mode, lane, profile, effort, and output' },
   { usage: 'copy', summary: 'Copy the last result to the clipboard' },
@@ -118,6 +126,12 @@ export const actionRerunAria = 'Rerun'
 
 export const actionEvaluateLabel = '[e] evaluate'
 export const actionEvaluateAria = 'Evaluate result'
+
+export const actionTestLabel = '[t] test'
+export const actionTestAria = 'Test-drive template'
+
+export const actionSendLabel = '[s] send'
+export const actionSendAria = 'Export output to file'
 
 export const actionRunBenchmarkLabel = '[b] run'
 export const actionRunBenchmarkAria = 'Run benchmark'
@@ -309,4 +323,59 @@ export function providerKeySaved(provider: string): string {
   return `[DONE] provider=${provider.toLowerCase()} saved`
 }
 
+export function providerKeyDeleted(provider: string): string {
+  return `[DONE] provider=${provider.toLowerCase()} deleted`
+}
+
 export const providerKeysNone = '[DONE] no provider keys'
+
+// ── Local Config, Test-Drive & Artifact Dispatch ────────────────────────────
+
+export function modelUpdated(provider: string, model: string): string {
+  return `[DONE] provider=${provider.toLowerCase()} model=${model}`
+}
+
+export function providerSwitched(provider: string, model: string): string {
+  return `[DONE] active provider=${provider.toLowerCase()} model=${model}`
+}
+
+export function hotkeyUpdated(hotkey: string, registered: boolean): string {
+  return registered
+    ? `[DONE] hotkey=${hotkey}`
+    : `[WARN] hotkey=${hotkey} saved (could not register globally)`
+}
+
+export const testDriveNoTemplate =
+  '[ERROR] No prompt template available yet. Run a template first, then type test.'
+
+export function testDriveHeading(index: number, total: number, variable: string): string {
+  return `variable ${index} of ${total}  {${variable}}`
+}
+
+export const testDriveHint = 'Type sample value and press Enter, or type skip to cancel.'
+export const testDriveSkipped = 'test-drive cancelled'
+export const testDrivePending = '[WAIT] Running template test-drive with sample values...'
+
+export const noOutputToSend = '[ERROR] No output available to export yet.'
+
+export function sendExportedNotice(filePath: string): string {
+  return `[SAVED] Exported to ${filePath} (tip: run "send claude <dir>" to open in Claude CLI)`
+}
+
+export function sendLaunchedClaudeNotice(filePath: string): string {
+  return `[DONE] Exported to ${filePath} and opened Claude CLI terminal.`
+}
+
+// ── Repository Context ──────────────────────────────────────────────────────
+
+export function repoAttachedLine(name: string, branch?: string, stack?: string[]): string {
+  const parts = [`repo=${name}`]
+  if (branch) parts.push(`branch=${branch}`)
+  if (stack && stack.length > 0) parts.push(`stack=${stack.slice(0, 4).join(',')}`)
+  return `[DONE] ${parts.join(' · ')}`
+}
+
+export const repoDetachedLine = '[DONE] repo detached (prompt mode)'
+export const repoNoneAttached = '[DONE] no repository attached — use "repo <path>" or "repo pick"'
+export const repoPickCanceled = '[DONE] folder selection cancelled'
+export const repoContextEmpty = '[DONE] no repository context yet — attach one with "repo <path>"'

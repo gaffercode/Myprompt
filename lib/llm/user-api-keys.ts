@@ -4,10 +4,19 @@ import { decrypt, encrypt } from '@/lib/crypto'
 import { prisma } from '@/lib/db/prisma'
 import type { LLMProviderName, ProviderKeySource, ProviderKeyStatus } from '@/types'
 
-const PROVIDERS: LLMProviderName[] = ['CLAUDE', 'OPENAI', 'MISTRAL', 'QWEN', 'GROK', 'LOCAL']
+const PROVIDERS: LLMProviderName[] = [
+  'CLAUDE',
+  'CLAUDE_CLI',
+  'OPENAI',
+  'MISTRAL',
+  'QWEN',
+  'GROK',
+  'LOCAL',
+]
 
 const envKeyMap: Record<LLMProviderName, string | null> = {
   CLAUDE: 'ANTHROPIC_API_KEY',
+  CLAUDE_CLI: null,
   OPENAI: 'OPENAI_API_KEY',
   MISTRAL: 'MISTRAL_API_KEY',
   QWEN: 'QWEN_API_KEY',
@@ -35,7 +44,7 @@ function getEnvApiKey(provider: LLMProviderName): string | null {
   return value ? value : null
 }
 
-function toPrismaProvider(provider: Exclude<LLMProviderName, 'LOCAL'>): LLMProvider {
+function toPrismaProvider(provider: Exclude<LLMProviderName, 'LOCAL' | 'CLAUDE_CLI'>): LLMProvider {
   return provider as LLMProvider
 }
 
@@ -45,13 +54,15 @@ export async function listProviderKeyStates(userId: string): Promise<ProviderKey
     select: { provider: true },
   })
 
-  const userConfiguredProviders = new Set(userKeys.map((entry) => entry.provider))
+  const userConfiguredProviders = new Set<string>(userKeys.map((entry) => entry.provider))
 
   return PROVIDERS.map((provider) => {
     let source: ProviderKeySource = 'NONE'
 
     if (provider === 'LOCAL') {
       source = 'LOCAL'
+    } else if (provider === 'CLAUDE_CLI') {
+      source = process.env.SENTRA_CLAUDE_CLI?.trim() === '1' ? 'LOCAL' : 'NONE'
     } else if (userConfiguredProviders.has(provider)) {
       source = 'USER'
     } else if (getEnvApiKey(provider)) {
@@ -68,7 +79,7 @@ export async function listProviderKeyStates(userId: string): Promise<ProviderKey
 
 export async function upsertUserProviderKey(
   userId: string,
-  provider: Exclude<LLMProviderName, 'LOCAL'>,
+  provider: Exclude<LLMProviderName, 'LOCAL' | 'CLAUDE_CLI'>,
   apiKey: string
 ): Promise<void> {
   const encryptedKey = encrypt(apiKey)
@@ -97,7 +108,7 @@ export async function upsertUserProviderKey(
 
 export async function deleteUserProviderKey(
   userId: string,
-  provider: Exclude<LLMProviderName, 'LOCAL'>
+  provider: Exclude<LLMProviderName, 'LOCAL' | 'CLAUDE_CLI'>
 ): Promise<void> {
   await prisma.userApiKey.deleteMany({
     where: {
@@ -111,7 +122,7 @@ export async function resolveProviderApiKey(
   userId: string,
   provider: LLMProviderName
 ): Promise<string | undefined> {
-  if (provider === 'LOCAL') {
+  if (provider === 'LOCAL' || provider === 'CLAUDE_CLI') {
     return undefined
   }
 

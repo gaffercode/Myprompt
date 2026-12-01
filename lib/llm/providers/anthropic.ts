@@ -6,6 +6,11 @@ import type { LLMProviderAdapter, ProviderConfig } from '../types'
 import { DEFAULT_MODEL_MAP } from '@/lib/constants'
 import type { LLMRequest, LLMResponse } from '@/types'
 
+function supportsAnthropicTemperature(model: string): boolean {
+  // Anthropic removed sampling params (temperature/top_p/top_k) starting with Claude 4.7 / 5.x.
+  return !/^claude-(?:sonnet|opus|haiku)-(?:5(?:\b|-)|4-[789](?:\b|-))/i.test(model)
+}
+
 export class AnthropicProvider implements LLMProviderAdapter {
   readonly name = 'CLAUDE'
   readonly defaultModel = DEFAULT_MODEL_MAP.CLAUDE
@@ -25,7 +30,7 @@ export class AnthropicProvider implements LLMProviderAdapter {
     const response = await this.client.messages.create({
       model: this.model,
       max_tokens: request.maxTokens,
-      temperature: request.temperature,
+      ...(supportsAnthropicTemperature(this.model) && { temperature: request.temperature }),
       // An empty system prompt (Prompt Template route) is omitted, not sent blank.
       ...(request.systemPrompt && { system: request.systemPrompt }),
       messages: [{ role: 'user', content: request.userPrompt }],
@@ -44,7 +49,7 @@ export class AnthropicProvider implements LLMProviderAdapter {
     const stream = this.client.messages.stream({
       model: this.model,
       max_tokens: request.maxTokens,
-      temperature: request.temperature,
+      ...(supportsAnthropicTemperature(this.model) && { temperature: request.temperature }),
       // An empty system prompt (Prompt Template route) is omitted, not sent blank.
       ...(request.systemPrompt && { system: request.systemPrompt }),
       messages: [{ role: 'user', content: request.userPrompt }],
