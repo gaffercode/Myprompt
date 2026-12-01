@@ -1,6 +1,6 @@
 <!--
 MyPrompt — Comprehensive Repository README
-Repository: drferdi/Myprompt
+Repository: gaffercode/Myprompt
 Package: sentra-prompt
 Version: 0.1.0
 Source basis:
@@ -137,7 +137,7 @@ coding agents.
 | Product | MyPrompt / Myprompt |
 | Package | `sentra-prompt` |
 | Version | `0.1.0` |
-| Repository | `drferdi/Myprompt` |
+| Repository | `gaffercode/Myprompt` |
 | Primary surface | Electron desktop console |
 | Renderer | Framework-free text console |
 | Default prompt outcome | Prompt Template (Anthropic Metaprompt) |
@@ -151,7 +151,7 @@ coding agents.
 | Creator | Dr. Ferdi Iskandar |
 | Organization | Sentra Artificial Intelligence |
 
-The names are related on purpose: the GitHub repository is `drferdi/Myprompt`,
+The names are related on purpose: the GitHub repository is `gaffercode/Myprompt`,
 the npm package is `sentra-prompt`, the desktop prompt reads
 `sentra ~/myprompt $`, and the product is displayed as MyPrompt.
 
@@ -168,7 +168,7 @@ Use an Anthropic key: Claude is picked first whenever it is loaded. A database
 is only needed for account-backed features.
 
 ```bash
-git clone https://github.com/drferdi/Myprompt.git
+git clone https://github.com/gaffercode/Myprompt.git
 cd Myprompt
 pnpm install --frozen-lockfile
 cp .env.example .env.local
@@ -817,7 +817,7 @@ credential / boundary scan
         ↓
 project-specific push
         ↓
-drferdi/Myprompt
+gaffercode/Myprompt
 ```
 
 Before a split goes out, the scan checks for committed `.env` files other than
@@ -1032,11 +1032,11 @@ contract.
 
 [Sentra Artificial Intelligence](https://sentrahai.com)
 ·
-[Repository](https://github.com/drferdi/Myprompt)
+[Repository](https://github.com/gaffercode/Myprompt)
 ·
-[Wiki](https://github.com/drferdi/Myprompt/wiki)
+[Wiki](https://github.com/gaffercode/Myprompt/wiki)
 ·
-[Issues](https://github.com/drferdi/Myprompt/issues)
+[Issues](https://github.com/gaffercode/Myprompt/issues)
 
 <br />
 

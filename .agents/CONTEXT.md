@@ -2,7 +2,7 @@
 
 - Purpose: MyPrompt, the daily desktop workspace for prompt development, optimisation, templates,
   and provider-backed evaluation, run as a standalone Electron and Prisma capsule (`README.md`).
-- Repository: https://github.com/drferdi/Myprompt, published through the `myprompt` remote; never
+- Repository: https://github.com/gaffercode/Myprompt, published through the `myprompt` remote; never
   published to the Monorepo (`AGENTS.md` "Repository identity").
 - Human owner: Chief. Default risk: R2 (desktop IPC, provider keys, user data, and payment
   integrations).

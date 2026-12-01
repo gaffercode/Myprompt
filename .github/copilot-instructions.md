@@ -98,7 +98,7 @@ dry-run first.
   `pnpm db:generate` when Prisma types need regeneration; database migration
   commands are operational commands, not routine test setup.
 - Never read, commit, or publish `.env`/`.env.local` or credentials. The
-  project's repository is `drferdi/Myprompt`; do not publish capsule changes to
+  project's repository is `gaffercode/Myprompt`; do not publish capsule changes to
   an enclosing monorepo remote.
 
 ## Authoritative files
