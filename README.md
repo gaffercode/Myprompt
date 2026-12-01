@@ -134,24 +134,24 @@ coding agents.
 
 ## 02 — Identity <img src="https://img.shields.io/badge/IDENTITY-5B8CFF?style=flat-square&labelColor=0D1117" alt="Identity" />
 
-| Field | Current value |
+| <small>Field</small> | <small>Current value</small> |
 | --- | --- |
-| Product | MyPrompt / Myprompt |
-| Package | `sentra-prompt` |
-| Version | `0.1.0` |
-| Repository | `gaffercode/Myprompt` |
-| Primary surface | Electron desktop console |
-| Renderer | Framework-free text console |
-| Default prompt outcome | Prompt Template (Anthropic Metaprompt) |
-| Other outcomes | Coding Brief · Super Prompt · deterministic Transform |
-| Language model mode | Claude-first · bring-your-own-provider · optional Claude CLI subscription |
-| Preferred provider | Claude (`ANTHROPIC_API_KEY`, default `claude-sonnet-5-5`) or opt-in Claude Code CLI (`CLAUDE_CLI`) |
-| Node.js | 22 or later |
-| Package manager | `pnpm@11.21.0` |
-| Development model | Standalone SAFRS capsule |
-| Governance status | Active capsule · R2 review required before integration or release |
-| Creator | Dr. Ferdi Iskandar |
-| Organization | Sentra Artificial Intelligence |
+| <small>Product</small> | <small>MyPrompt / Myprompt</small> |
+| <small>Package</small> | <small>`sentra-prompt`</small> |
+| <small>Version</small> | <small>`0.1.0`</small> |
+| <small>Repository</small> | <small>`gaffercode/Myprompt`</small> |
+| <small>Primary surface</small> | <small>Electron desktop console</small> |
+| <small>Renderer</small> | <small>Framework-free text console</small> |
+| <small>Default prompt outcome</small> | <small>Prompt Template (Anthropic Metaprompt)</small> |
+| <small>Other outcomes</small> | <small>Coding Brief · Super Prompt · deterministic Transform</small> |
+| <small>Language model mode</small> | <small>Claude-first · bring-your-own-provider · optional Claude CLI subscription</small> |
+| <small>Preferred provider</small> | <small>Claude (`ANTHROPIC_API_KEY`, default `claude-sonnet-5-5`) or opt-in Claude Code CLI (`CLAUDE_CLI`)</small> |
+| <small>Node.js</small> | <small>22 or later</small> |
+| <small>Package manager</small> | <small>`pnpm@11.21.0`</small> |
+| <small>Development model</small> | <small>Standalone SAFRS capsule</small> |
+| <small>Governance status</small> | <small>Active capsule · R2 review required before integration or release</small> |
+| <small>Creator</small> | <small>dr Ferdi Iskandar (The Gaffer)</small> |
+| <small>Organization</small> | <small>Sentra Artificial Intelligence</small> |
 
 The names are related on purpose: the GitHub repository is `gaffercode/Myprompt`,
 the npm package is `sentra-prompt`, the desktop prompt reads
@@ -231,17 +231,17 @@ You are the front-desk assistant of a general practice clinic ...
 It follows the notebook's call exactly, so results match what Anthropic
 documents:
 
-| Notebook behaviour | MyPrompt |
+| <small>Notebook behaviour</small> | <small>MyPrompt</small> |
 | --- | --- |
-| Metaprompt text | Word for word (`lib/optimizer/metaprompt-text.ts`) |
-| Request | One user message, **no system prompt**, temperature 0 (automatically omitted on Claude 4.7+/5.x models where Anthropic removed sampling parameters), 4,096 max tokens |
-| No-prefill steering | "Start your response directly with the `<Inputs>` block…" appended verbatim |
-| Optional `VARIABLES` | Leading `[A, B]` list, normalised like the notebook (`strip`, drop `$`, upper-case), plus its "must use exactly these input variables and no others" line |
-| `extract_prompt` | First `<Instructions>` block, trailing empty tags removed twice |
-| `extract_variables` | Every `{...}` in the template, sorted; placeholders stay `{$NAME}` |
-| Output | `Variables:` → `****` → `Prompt:`; `[c] copy` copies the template only |
-| Template test-drive | Press `[t] test` on a template result or run `test` to fill each `{$VAR}` interactively and run the filled prompt in one call (`template:test-drive`) |
-| Cut-off guard | A `max_tokens` / `length` stop or a missing `<Instructions>` block fails fast with `TEMPLATE_INCOMPLETE` and the notebook's message, instead of a half template |
+| <small>Metaprompt text</small> | <small>Word for word (`lib/optimizer/metaprompt-text.ts`)</small> |
+| <small>Request</small> | <small>One user message, **no system prompt**, temperature 0 (automatically omitted on Claude 4.7+/5.x models where Anthropic removed sampling parameters), 4,096 max tokens</small> |
+| <small>No-prefill steering</small> | <small>"Start your response directly with the `<Inputs>` block…" appended verbatim</small> |
+| <small>Optional `VARIABLES`</small> | <small>Leading `[A, B]` list, normalised like the notebook (`strip`, drop `$`, upper-case), plus its "must use exactly these input variables and no others" line</small> |
+| <small>`extract_prompt`</small> | <small>First `<Instructions>` block, trailing empty tags removed twice</small> |
+| <small>`extract_variables`</small> | <small>Every `{...}` in the template, sorted; placeholders stay `{$NAME}`</small> |
+| <small>Output</small> | <small>`Variables:` → `****` → `Prompt:`; `[c] copy` copies the template only</small> |
+| <small>Template test-drive</small> | <small>Press `[t] test` on a template result or run `test` to fill each `{$VAR}` interactively and run the filled prompt in one call (`template:test-drive`)</small> |
+| <small>Cut-off guard</small> | <small>A `max_tokens` / `length` stop or a missing `<Instructions>` block fails fast with `TEMPLATE_INCOMPLETE` and the notebook's message, instead of a half template</small> |
 
 Square-bracket placeholders such as `[Your Name]` are left for a person to fill,
 as in the notebook. Leave out the `[A, B]` list and Claude chooses the variables
@@ -475,13 +475,13 @@ general), selects a profile, applies a mode and an effort budget, and compiles
 a deterministic scaffold. Deterministic means the same input always produces
 the same output.
 
-| Profile | Output shape |
+| <small>Profile</small> | <small>Output shape</small> |
 | --- | --- |
-| default | XML-style sections for Claude-like targets, Markdown sections otherwise |
-| claude | `<instructions>` · `<context>` · `<task>` · `<constraints>` · `<output_format>` |
-| codex | `# Task` · `## Repository context` · `## Constraints` · `## Acceptance criteria` · `## Verification` |
-| gemini | `## System instruction` · `## Context` · `## Task` · `## Constraints` · `## Output schema` |
-| grok | `## Objective` · `## Context` · `## Evidence and uncertainty` · `## Constraints` · `## Output` |
+| <small>default</small> | <small>XML-style sections for Claude-like targets, Markdown sections otherwise</small> |
+| <small>claude</small> | <small>`<instructions>` · `<context>` · `<task>` · `<constraints>` · `<output_format>`</small> |
+| <small>codex</small> | <small>`# Task` · `## Repository context` · `## Constraints` · `## Acceptance criteria` · `## Verification`</small> |
+| <small>gemini</small> | <small>`## System instruction` · `## Context` · `## Task` · `## Constraints` · `## Output schema`</small> |
+| <small>grok</small> | <small>`## Objective` · `## Context` · `## Evidence and uncertainty` · `## Constraints` · `## Output`</small> |
 
 Effort runs from low to max, with ceilings of 700, 1,200, 1,800, 2,600, and
 3,200 tokens for `low`, `medium`, `high`, `xhigh`, and `max`. The top two
@@ -522,15 +522,15 @@ the console, or `provider claude-cli`) and everything runs on Claude.
 Seven adapters share one contract (`generate`, `generateStream`, and
 `validateApiKey`), so the other providers keep working when you want them:
 
-| Provider code | Adapter | Default model | Credential / enablement |
+| <small>Provider code</small> | <small>Adapter</small> | <small>Default model</small> | <small>Credential / enablement</small> |
 | --- | --- | --- | --- |
-| `CLAUDE` | Anthropic | `claude-sonnet-5-5` | `ANTHROPIC_API_KEY` (override: `ANTHROPIC_MODEL`) |
-| `CLAUDE_CLI` | Claude Code CLI (`claude -p`) | `sonnet` | `SENTRA_CLAUDE_CLI=1` or `provider claude-cli` (override: `CLAUDE_CLI_MODEL`) |
-| `OPENAI` | OpenAI | `gpt-4o` | `OPENAI_API_KEY` |
-| `GROK` | OpenAI-compatible xAI | `grok-3-fast` | `XAI_API_KEY` |
-| `MISTRAL` | Mistral | `mistral-large-latest` | `MISTRAL_API_KEY` |
-| `QWEN` | OpenAI-compatible Qwen | `qwen-plus` | `QWEN_API_KEY` |
-| `LOCAL` | Ollama `/api/chat` | `llama3` | no key required |
+| <small>`CLAUDE`</small> | <small>Anthropic</small> | <small>`claude-sonnet-5-5`</small> | <small>`ANTHROPIC_API_KEY` (override: `ANTHROPIC_MODEL`)</small> |
+| <small>`CLAUDE_CLI`</small> | <small>Claude Code CLI (`claude -p`)</small> | <small>`sonnet`</small> | <small>`SENTRA_CLAUDE_CLI=1` or `provider claude-cli` (override: `CLAUDE_CLI_MODEL`)</small> |
+| <small>`OPENAI`</small> | <small>OpenAI</small> | <small>`gpt-4o`</small> | <small>`OPENAI_API_KEY`</small> |
+| <small>`GROK`</small> | <small>OpenAI-compatible xAI</small> | <small>`grok-3-fast`</small> | <small>`XAI_API_KEY`</small> |
+| <small>`MISTRAL`</small> | <small>Mistral</small> | <small>`mistral-large-latest`</small> | <small>`MISTRAL_API_KEY`</small> |
+| <small>`QWEN`</small> | <small>OpenAI-compatible Qwen</small> | <small>`qwen-plus`</small> | <small>`QWEN_API_KEY`</small> |
+| <small>`LOCAL`</small> | <small>Ollama `/api/chat`</small> | <small>`llama3`</small> | <small>no key required</small> |
 
 Without a signed-in session, MyPrompt respects `SENTRA_DESKTOP_PROVIDER` (or
 `provider <name>`) when configured, and otherwise picks a guest provider in
@@ -568,29 +568,29 @@ local repository is attached), with no forms and no menus. You can also summon
 or focus the window from anywhere using the global shortcut
 (`CommandOrControl+Alt+P` by default, configurable via `hotkey`).
 
-| Command | Function |
+| <small>Command</small> | <small>Function</small> |
 | --- | --- |
-| `<task>` (plain text) | Build a prompt template with the Metaprompt |
-| `template [VARS] <task>` | Same, explicitly; `[A, B]` fixes the variable names |
-| `brief <text>` | Build a Coding Brief |
-| `super <text>` | Build a Super Prompt |
-| `transform <text>` | Build a deterministic scaffold |
-| `repo [path\|pick\|clear]` | Attach, pick via OS dialog, inspect, or detach a local repository |
-| `cd <path>` | Attach a local repository directory as active context |
-| `context [refresh]` | Show or refresh the active repository context |
-| `lane <interactive\|deep>` | Select optimizer lane |
-| `profile <default\|claude\|codex\|gemini\|grok>` | Select transform profile |
-| `effort <low\|medium\|high\|xhigh\|max>` | Select transform effort |
-| `log` | Show recent runs and saved benchmarks |
-| `key <PROVIDER> <apiKey>` · `key delete <PROVIDER>` | Save, inspect, or delete local/account provider keys |
-| `provider <claude\|claude-cli\|openai\|grok\|mistral\|qwen>` | Switch active desktop provider |
-| `model <name\|default>` | Set or reset the active provider's model override |
-| `hotkey <accelerator>` | Set global summon shortcut (default `Ctrl+Alt+P`) |
-| `test` | Test-drive the latest prompt template with sample values |
-| `send [claude] [dir]` | Export latest output to `.md` or open it in Claude CLI |
-| `stat` | Show one-time desktop process telemetry |
-| `mode` | Show active mode, lane, profile, effort, and output |
-| `copy` · `clear` · `help` · `quit` | Copy the latest result · clear · list commands · close |
+| <small>`<task>` (plain text)</small> | <small>Build a prompt template with the Metaprompt</small> |
+| <small>`template [VARS] <task>`</small> | <small>Same, explicitly; `[A, B]` fixes the variable names</small> |
+| <small>`brief <text>`</small> | <small>Build a Coding Brief</small> |
+| <small>`super <text>`</small> | <small>Build a Super Prompt</small> |
+| <small>`transform <text>`</small> | <small>Build a deterministic scaffold</small> |
+| <small>`repo [path\|pick\|clear]`</small> | <small>Attach, pick via OS dialog, inspect, or detach a local repository</small> |
+| <small>`cd <path>`</small> | <small>Attach a local repository directory as active context</small> |
+| <small>`context [refresh]`</small> | <small>Show or refresh the active repository context</small> |
+| <small>`lane <interactive\|deep>`</small> | <small>Select optimizer lane</small> |
+| <small>`profile <default\|claude\|codex\|gemini\|grok>`</small> | <small>Select transform profile</small> |
+| <small>`effort <low\|medium\|high\|xhigh\|max>`</small> | <small>Select transform effort</small> |
+| <small>`log`</small> | <small>Show recent runs and saved benchmarks</small> |
+| <small>`key <PROVIDER> <apiKey>` · `key delete <PROVIDER>`</small> | <small>Save, inspect, or delete local/account provider keys</small> |
+| <small>`provider <claude\|claude-cli\|openai\|grok\|mistral\|qwen>`</small> | <small>Switch active desktop provider</small> |
+| <small>`model <name\|default>`</small> | <small>Set or reset the active provider's model override</small> |
+| <small>`hotkey <accelerator>`</small> | <small>Set global summon shortcut (default `Ctrl+Alt+P`)</small> |
+| <small>`test`</small> | <small>Test-drive the latest prompt template with sample values</small> |
+| <small>`send [claude] [dir]`</small> | <small>Export latest output to `.md` or open it in Claude CLI</small> |
+| <small>`stat`</small> | <small>Show one-time desktop process telemetry</small> |
+| <small>`mode`</small> | <small>Show active mode, lane, profile, effort, and output</small> |
+| <small>`copy` · `clear` · `help` · `quit`</small> | <small>Copy the latest result · clear · list commands · close</small> |
 
 Slash commands cover the rest:
 
@@ -627,25 +627,25 @@ crisp.
 <details>
 <summary>Full console visual tokens</summary>
 
-| Aspect | Value |
+| <small>Aspect</small> | <small>Value</small> |
 | --- | --- |
-| Font | JetBrains Mono 400 / 500 / 600 / 700 |
-| Body weight | 500 |
-| Strong weight | 700 |
-| Size | 11px |
-| Line height | 1.45 |
-| Window/app | `#16191d` |
-| Chrome | `#111316` |
-| Primary text | `#c5cad3` |
-| Strong text | `#ffffff` |
-| Dim text | `#8a929e` |
-| Prompt/success | `#89ca78` |
-| Warning | `#d19a66` |
-| Error | `#ef596f` |
-| Path | `#61afef` |
-| Heading | `#d55fde` |
-| Accent | `#2bbac5` |
-| Yellow | `#e5c07b` |
+| <small>Font</small> | <small>JetBrains Mono 400 / 500 / 600 / 700</small> |
+| <small>Body weight</small> | <small>500</small> |
+| <small>Strong weight</small> | <small>700</small> |
+| <small>Size</small> | <small>11px</small> |
+| <small>Line height</small> | <small>1.45</small> |
+| <small>Window/app</small> | <small>`#16191d`</small> |
+| <small>Chrome</small> | <small>`#111316`</small> |
+| <small>Primary text</small> | <small>`#c5cad3`</small> |
+| <small>Strong text</small> | <small>`#ffffff`</small> |
+| <small>Dim text</small> | <small>`#8a929e`</small> |
+| <small>Prompt/success</small> | <small>`#89ca78`</small> |
+| <small>Warning</small> | <small>`#d19a66`</small> |
+| <small>Error</small> | <small>`#ef596f`</small> |
+| <small>Path</small> | <small>`#61afef`</small> |
+| <small>Heading</small> | <small>`#d55fde`</small> |
+| <small>Accent</small> | <small>`#2bbac5`</small> |
+| <small>Yellow</small> | <small>`#e5c07b`</small> |
 
 </details>
 
@@ -730,13 +730,13 @@ console input (auto-disabled in `--smoke` and `NODE_ENV=test`).
 Guest work is local-first and needs no PostgreSQL. Everything sits in
 Electron's `userData` folder:
 
-| File / Folder | Purpose |
+| <small>File / Folder</small> | <small>Purpose</small> |
 | --- | --- |
-| `sentra-desktop-config.json` | Local provider/model overrides, global hotkey, and guest API keys encrypted with Electron `safeStorage` (Windows DPAPI) |
-| `sentra-desktop-workspace.json` | Drafts, recent runs, refinements, benchmarks (shared serialized store) |
-| `session.json` | Signed-in Supabase session |
-| `sentra-desktop-window-state.json` | Window position, dimensions, state version (`version: 9`) |
-| `exports/` | Default destination for timestamped `.md` artifacts written by `send` |
+| <small>`sentra-desktop-config.json`</small> | <small>Local provider/model overrides, global hotkey, and guest API keys encrypted with Electron `safeStorage` (Windows DPAPI)</small> |
+| <small>`sentra-desktop-workspace.json`</small> | <small>Drafts, recent runs, refinements, benchmarks (shared serialized store)</small> |
+| <small>`session.json`</small> | <small>Signed-in Supabase session</small> |
+| <small>`sentra-desktop-window-state.json`</small> | <small>Window position, dimensions, state version (`version: 9`)</small> |
+| <small>`exports/`</small> | <small>Default destination for timestamped `.md` artifacts written by `send`</small> |
 
 Each config and workspace write goes to a temporary file that is then renamed
 into place, so a crash can't leave a half-written file behind. Writes are
@@ -789,15 +789,15 @@ model generates the first line of code. The tools below often come up in the sam
 conversation, but most of them solve a different problem. Read this as a
 positioning map, not a ranking.
 
-| Dimension | MyPrompt | DSPy / TextGrad | Promptfoo | Langfuse / Arize | PromptBase / template libraries |
+| <small>Dimension</small> | <small>MyPrompt</small> | <small>DSPy / TextGrad</small> | <small>Promptfoo</small> | <small>Langfuse / Arize</small> | <small>PromptBase / template libraries</small> |
 | --- | --- | --- | --- | --- | --- |
-| Primary category | Authoring workspace: raw idea → validated brief | Programmatic optimization of prompts and model weights | Pre-deployment testing, evals, and red teaming | Production observability and tracing | Template library and marketplace |
-| Primary user | Solo architects, AI engineers, and developers briefing coding agents | ML researchers and advanced LLM developers | Developers, QA, and security engineers | Platform and operations teams | Non-technical users and content creators |
-| Interface | Terminal-style Electron desktop console | Python library | CLI plus a local web viewer | Web dashboard, managed cloud or self-hosted | Web marketplace |
-| Input → output | Raw task → Claude prompt template (Metaprompt), Coding Brief, Super Prompt, or deterministic scaffold | Program + metric + training inputs → optimized prompts and/or fine-tuned weights | Prompts + test cases + assertions → pass/fail matrix | Application traces → latency, cost, and quality telemetry | Search → reusable prompt template |
-| Setup overhead | Low: install and add one provider key (Transform needs none) | Medium to high: define a program, a metric, and training examples | Medium: YAML configuration and assertions | High for self-hosted Langfuse (Postgres, ClickHouse, Redis, object storage); lower on the managed cloud | Low: copy and paste |
-| Core strength | A complete, validator-checked brief on the first pass; questions only to refine | Systematic, metric-driven optimization | Regression detection and red teaming in CI | Cost, latency, and trace visibility in production | A wide range of ready-made general templates |
-| Limitation | No dataset-driven or statistical evaluation suite yet | Heavy for ad-hoc, day-to-day tasks | Tests prompts you already have; authoring is not its focus | Not an authoring tool | Generic templates, not tied to a codebase or validated against a contract |
+| <small>Primary category</small> | <small>Authoring workspace: raw idea → validated brief</small> | <small>Programmatic optimization of prompts and model weights</small> | <small>Pre-deployment testing, evals, and red teaming</small> | <small>Production observability and tracing</small> | <small>Template library and marketplace</small> |
+| <small>Primary user</small> | <small>Solo architects, AI engineers, and developers briefing coding agents</small> | <small>ML researchers and advanced LLM developers</small> | <small>Developers, QA, and security engineers</small> | <small>Platform and operations teams</small> | <small>Non-technical users and content creators</small> |
+| <small>Interface</small> | <small>Terminal-style Electron desktop console</small> | <small>Python library</small> | <small>CLI plus a local web viewer</small> | <small>Web dashboard, managed cloud or self-hosted</small> | <small>Web marketplace</small> |
+| <small>Input → output</small> | <small>Raw task → Claude prompt template (Metaprompt), Coding Brief, Super Prompt, or deterministic scaffold</small> | <small>Program + metric + training inputs → optimized prompts and/or fine-tuned weights</small> | <small>Prompts + test cases + assertions → pass/fail matrix</small> | <small>Application traces → latency, cost, and quality telemetry</small> | <small>Search → reusable prompt template</small> |
+| <small>Setup overhead</small> | <small>Low: install and add one provider key (Transform needs none)</small> | <small>Medium to high: define a program, a metric, and training examples</small> | <small>Medium: YAML configuration and assertions</small> | <small>High for self-hosted Langfuse (Postgres, ClickHouse, Redis, object storage); lower on the managed cloud</small> | <small>Low: copy and paste</small> |
+| <small>Core strength</small> | <small>A complete, validator-checked brief on the first pass; questions only to refine</small> | <small>Systematic, metric-driven optimization</small> | <small>Regression detection and red teaming in CI</small> | <small>Cost, latency, and trace visibility in production</small> | <small>A wide range of ready-made general templates</small> |
+| <small>Limitation</small> | <small>No dataset-driven or statistical evaluation suite yet</small> | <small>Heavy for ad-hoc, day-to-day tasks</small> | <small>Tests prompts you already have; authoring is not its focus</small> | <small>Not an authoring tool</small> | <small>Generic templates, not tied to a codebase or validated against a contract</small> |
 
 ### Where MyPrompt is different
 
@@ -829,12 +829,12 @@ They are hypotheses to test, not results. No comparative benchmark has been run
 yet, so no figures should be quoted until one has. The harness in
 [section 14](#14--tested-in-a-real-window-) measures speed and output size only.
 
-| Metric | What it measures | Hypothesis to test |
+| <small>Metric</small> | <small>What it measures</small> | <small>Hypothesis to test</small> |
 | --- | --- | --- |
-| First-run pass rate | Share of tasks whose unit tests pass on the agent's first attempt | Structured briefs raise the first-run pass rate over unstructured prompts, especially on edge cases |
-| Hallucinated APIs | Imports or methods that do not exist or are deprecated | An explicit STACK and SCOPE reduce invented or deprecated APIs |
-| Debugging loops | Fix-and-retry rounds and total tokens needed to reach a passing result | Fewer debugging rounds outweigh the cost of generating the brief |
-| Architectural adherence | Whether output respects stated boundaries and separation of concerns | OUT OF SCOPE and CONTEXT keep changes inside the intended structure |
+| <small>First-run pass rate</small> | <small>Share of tasks whose unit tests pass on the agent's first attempt</small> | <small>Structured briefs raise the first-run pass rate over unstructured prompts, especially on edge cases</small> |
+| <small>Hallucinated APIs</small> | <small>Imports or methods that do not exist or are deprecated</small> | <small>An explicit STACK and SCOPE reduce invented or deprecated APIs</small> |
+| <small>Debugging loops</small> | <small>Fix-and-retry rounds and total tokens needed to reach a passing result</small> | <small>Fewer debugging rounds outweigh the cost of generating the brief</small> |
+| <small>Architectural adherence</small> | <small>Whether output respects stated boundaries and separation of concerns</small> | <small>OUT OF SCOPE and CONTEXT keep changes inside the intended structure</small> |
 
 A fair run uses the same tasks, the same model, and the same settings for both
 arms, an unstructured prompt versus a MyPrompt brief, and repeats each task enough
@@ -1024,29 +1024,29 @@ Myprompt/
 The browser extension described in project history is a separate WXT + React
 surface and is not part of the current standalone capsule tree.
 
-| Concern | Primary authority |
+| <small>Concern</small> | <small>Primary authority</small> |
 | --- | --- |
-| Package identity / lifecycle | `package.json` |
-| Standalone project contract | `project.contract.json` |
-| Coding Brief prose standard | `docs/CODING_BRIEF_STANDARD.md` |
-| Coding Brief executable validation | `lib/prompt-quality/contract.ts` |
-| Optimizer routing | `lib/optimizer/engine.ts` |
-| Metaprompt reference | Anthropic cookbook `misc-metaprompt` (the port must match it) |
-| Metaprompt text | `lib/optimizer/metaprompt-text.ts` |
-| Prompt Template parsing / VARIABLES | `lib/optimizer/prompt-template-format.ts` |
-| Prompt Template test-drive | `lib/optimizer/template-test-drive.ts` |
-| Super Prompt parsing | `lib/optimizer/super-prompt-format.ts` |
-| Repo context scanning & redaction | `lib/optimizer/repo-context.ts` · `lib/optimizer/repo-context-deep.ts` · `lib/desktop/repo-session.ts` |
-| Local encrypted vault & config | `lib/desktop/local-config-store.ts` |
-| Artifact export & CLI dispatch | `desktop/ipc/artifact-dispatch.ts` |
-| Provider priority (Claude-first) | `desktop/main.ts` · `lib/llm/provider-readiness.ts` |
-| Transform behavior | `lib/transform/` |
-| Provider adapters (incl. Claude CLI) | `lib/llm/providers/` · `lib/llm/providers/claude-cli.ts` |
-| Desktop IPC & contracts | `desktop/ipc/` · `lib/desktop/contracts.ts` |
-| Renderer behavior | `desktop/renderer/` |
-| Data model | `prisma/schema.prisma` |
-| Acceptance harness | `scripts/optimizer-acceptance.ts` |
-| Standalone verification | `scripts/verify-structure.mjs` · `scripts/verify-extraction.mjs` |
+| <small>Package identity / lifecycle</small> | <small>`package.json`</small> |
+| <small>Standalone project contract</small> | <small>`project.contract.json`</small> |
+| <small>Coding Brief prose standard</small> | <small>`docs/CODING_BRIEF_STANDARD.md`</small> |
+| <small>Coding Brief executable validation</small> | <small>`lib/prompt-quality/contract.ts`</small> |
+| <small>Optimizer routing</small> | <small>`lib/optimizer/engine.ts`</small> |
+| <small>Metaprompt reference</small> | <small>Anthropic cookbook `misc-metaprompt` (the port must match it)</small> |
+| <small>Metaprompt text</small> | <small>`lib/optimizer/metaprompt-text.ts`</small> |
+| <small>Prompt Template parsing / VARIABLES</small> | <small>`lib/optimizer/prompt-template-format.ts`</small> |
+| <small>Prompt Template test-drive</small> | <small>`lib/optimizer/template-test-drive.ts`</small> |
+| <small>Super Prompt parsing</small> | <small>`lib/optimizer/super-prompt-format.ts`</small> |
+| <small>Repo context scanning & redaction</small> | <small>`lib/optimizer/repo-context.ts` · `lib/optimizer/repo-context-deep.ts` · `lib/desktop/repo-session.ts`</small> |
+| <small>Local encrypted vault & config</small> | <small>`lib/desktop/local-config-store.ts`</small> |
+| <small>Artifact export & CLI dispatch</small> | <small>`desktop/ipc/artifact-dispatch.ts`</small> |
+| <small>Provider priority (Claude-first)</small> | <small>`desktop/main.ts` · `lib/llm/provider-readiness.ts`</small> |
+| <small>Transform behavior</small> | <small>`lib/transform/`</small> |
+| <small>Provider adapters (incl. Claude CLI)</small> | <small>`lib/llm/providers/` · `lib/llm/providers/claude-cli.ts`</small> |
+| <small>Desktop IPC & contracts</small> | <small>`desktop/ipc/` · `lib/desktop/contracts.ts`</small> |
+| <small>Renderer behavior</small> | <small>`desktop/renderer/`</small> |
+| <small>Data model</small> | <small>`prisma/schema.prisma`</small> |
+| <small>Acceptance harness</small> | <small>`scripts/optimizer-acceptance.ts`</small> |
+| <small>Standalone verification</small> | <small>`scripts/verify-structure.mjs` · `scripts/verify-extraction.mjs`</small> |
 
 ---
 
@@ -1056,19 +1056,19 @@ surface and is not part of the current standalone capsule tree.
 
 We'd rather tell you up front. These are backlog items, not features.
 
-| Area | Current gap |
+| <small>Area</small> | <small>Current gap</small> |
 | --- | --- |
-| IPC validation | Some `auth:*`, `window:set-pos`, and `desktop:toggle-mini` payloads are not yet schema-validated |
-| Command envelope | `DesktopCommandEnvelopeSchema` exists but is not invoked |
-| Coding Brief docs | V6 runtime behavior is stricter than the prose standard; V4 and V11 scope doesn't fully align between docs and code. The validator is the authority |
-| Stale doc reference | `docs/CODING_BRIEF_STANDARD.md` references `docs/PROMPT_QUALITY_STANDARD.md`, which is not in the capsule |
-| Benchmark fixture | `deep-architecture-review` routes as a Coding Brief, although its budget was designed for a Super Prompt |
-| Metaprompt streaming | A streamed response has no finish reason, so a cut-off stream is caught only by its missing `</Instructions>` |
-| Metaprompt `[...]` prefix | A task that itself starts with `[...]` followed by a space is read as a variable list |
-| Metaprompt on other providers | Template quality on non-Claude providers is unverified |
-| Database seed | `db:seed` references a missing `prisma/seed.ts` |
-| Generated Prisma client | Committed to the repo without an explicit reason in the schema output config |
-| Legacy web dependencies | Next.js, Radix, Sentry Next.js, Vercel Analytics, and related leftovers remain with no active web surface |
+| <small>IPC validation</small> | <small>Some `auth:*`, `window:set-pos`, and `desktop:toggle-mini` payloads are not yet schema-validated</small> |
+| <small>Command envelope</small> | <small>`DesktopCommandEnvelopeSchema` exists but is not invoked</small> |
+| <small>Coding Brief docs</small> | <small>V6 runtime behavior is stricter than the prose standard; V4 and V11 scope doesn't fully align between docs and code. The validator is the authority</small> |
+| <small>Stale doc reference</small> | <small>`docs/CODING_BRIEF_STANDARD.md` references `docs/PROMPT_QUALITY_STANDARD.md`, which is not in the capsule</small> |
+| <small>Benchmark fixture</small> | <small>`deep-architecture-review` routes as a Coding Brief, although its budget was designed for a Super Prompt</small> |
+| <small>Metaprompt streaming</small> | <small>A streamed response has no finish reason, so a cut-off stream is caught only by its missing `</Instructions>`</small> |
+| <small>Metaprompt `[...]` prefix</small> | <small>A task that itself starts with `[...]` followed by a space is read as a variable list</small> |
+| <small>Metaprompt on other providers</small> | <small>Template quality on non-Claude providers is unverified</small> |
+| <small>Database seed</small> | <small>`db:seed` references a missing `prisma/seed.ts`</small> |
+| <small>Generated Prisma client</small> | <small>Committed to the repo without an explicit reason in the schema output config</small> |
+| <small>Legacy web dependencies</small> | <small>Next.js, Radix, Sentry Next.js, Vercel Analytics, and related leftovers remain with no active web surface</small> |
 
 ---
 
@@ -1100,7 +1100,7 @@ contract.
 <div align="center">
 <img src="https://i.ibb.co.com/4Z447tNw/myprompt2.png" alt="MyPrompt" width="64" />
 
-### Built by Sentra Artificial Intelligence
+### Built by Sentra Artificial Intelligence · dr Ferdi Iskandar (The Gaffer)
 **Prompt Engineering · Claude-First · AI-Native Tooling**
 <br />
 
