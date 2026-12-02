@@ -30,7 +30,10 @@ const isSmokeMode =
   process.argv.includes('--smoke') ||
   app.commandLine.hasSwitch('smoke')
 
-app.commandLine.appendSwitch('disable-features', 'DirectCompositionVideoOverlays')
+app.commandLine.appendSwitch(
+  'disable-features',
+  'DirectCompositionVideoOverlays,HideCursorWhileTyping'
+)
 app.commandLine.appendSwitch('log-level', '3')
 
 function resolveDesktopProjectDir() {
@@ -717,14 +720,38 @@ app.whenReady().then(async () => {
     repoSession,
     pickRepoDirectory: async () => {
       if (!mainWindow || mainWindow.isDestroyed()) return null
-      const result = await dialog.showOpenDialog(mainWindow, {
-        title: 'Select Repository Folder',
-        properties: ['openDirectory'],
-      })
-      if (result.canceled || result.filePaths.length === 0) {
-        return null
+      try {
+        try {
+          mainWindow.webContents.sendInputEvent({ type: 'mouseMove', x: 16, y: 16 })
+        } catch {
+          // ignore synthetic mouseMove errors
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        // Open unparented so Windows centers the dialog instead of pinning/clipping to the frameless corner
+        // and avoids trapping Chromium's cursor-visibility counter inside a modal child loop.
+        const result = await dialog.showOpenDialog({
+          title: 'Select Repository Folder',
+          properties: ['openDirectory'],
+        })
+        if (result.canceled || result.filePaths.length === 0) {
+          return null
+        }
+        return result.filePaths[0] ?? null
+      } finally {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          if (mainWindow.isMinimized()) mainWindow.restore()
+          mainWindow.show()
+          mainWindow.focus()
+          mainWindow.webContents.focus()
+          setTimeout(() => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.focus()
+              mainWindow.webContents.focus()
+              mainWindow.webContents.send('window:summoned')
+            }
+          }, 60)
+        }
       }
-      return result.filePaths[0] ?? null
     },
   })
   appendDesktopEnvWarning()

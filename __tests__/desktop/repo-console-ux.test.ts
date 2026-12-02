@@ -92,4 +92,55 @@ describe('console repo context commands', () => {
       expect(document.querySelector('label.prompt')?.textContent).toBe('sentra ~/myprompt $ ')
     )
   })
+
+  it('restores input focus and shows workflow hints after repo pick', async () => {
+    const { repoAttachedHint } = await import('@/desktop/renderer/strings')
+    const invoke = vi.fn(async (_ch: string, payload?: { command?: string }) => {
+      if (payload?.command === 'repo:pick') {
+        const active = document.getElementById('cmdInput') as HTMLInputElement | null
+        active?.blur()
+        return {
+          attached: true,
+          repoPath: 'D:\\DEV\\klinik',
+          repoName: 'klinik',
+          branch: 'main',
+          technologies: ['Next.js'],
+        }
+      }
+      return {}
+    })
+
+    vi.stubGlobal('sentraDesktop', {
+      getShellState: vi.fn().mockResolvedValue({
+        preferredProvider: 'CLAUDE',
+        preferredModel: 'claude-sonnet-5-5',
+        providerReadiness: {
+          status: 'ready',
+          availableProviders: ['CLAUDE'],
+          activeProvider: 'CLAUDE',
+        },
+      }),
+      workspace: {
+        listRecentRuns: vi.fn().mockResolvedValue([]),
+      },
+      onStream: vi.fn(),
+      offStream: vi.fn(),
+      invoke,
+    })
+
+    await import('@/desktop/renderer/renderer')
+    await vi.waitFor(() =>
+      expect(document.querySelector('#display .line.banner-hint')).not.toBeNull()
+    )
+
+    const input = document.getElementById('cmdInput') as HTMLInputElement
+    input.value = 'repo pick'
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('label.prompt')?.textContent).toBe('sentra ~/klinik $ ')
+    )
+    expect(document.getElementById('display')?.textContent).toContain(repoAttachedHint)
+    expect(document.activeElement).toBe(input)
+  })
 })
