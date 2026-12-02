@@ -1982,11 +1982,11 @@ function removeOptimizeStreamArtifacts(
   }
 }
 
-function clearOptimizeTransientFailureArtifacts(requestId: string) {
+function clearOptimizeTransientFailureArtifacts(requestId: string, forceRemoveStreamLine = false) {
   const streamLine = activeOptimizeLines.get(requestId)
 
   removeOptimizeStreamArtifacts(requestId, {
-    removeStreamLine: streamLine?.textContent?.trim().length === 0,
+    removeStreamLine: forceRemoveStreamLine || streamLine?.textContent?.trim().length === 0,
     removeStatusLine: true,
   })
 }
@@ -2055,9 +2055,11 @@ async function executeOptimizeStream(
     }, SCRAMBLE_INTERVAL_MS)
   }
 
-  function startDecode(target: string, onComplete: () => void): void {
+  function startDecode(target: string, onComplete: (flushed: string) => void): void {
     if (!activeScrambleLine) {
-      onComplete()
+      const flushed = pendingChunks
+      pendingChunks = ''
+      onComplete(flushed)
       return
     }
     if (scrambleIntervalId !== null) {
@@ -2070,7 +2072,9 @@ async function executeOptimizeStream(
 
     function step(): void {
       if (!activeScrambleLine) {
-        onComplete()
+        const flushed = pendingChunks
+        pendingChunks = ''
+        onComplete(flushed)
         return
       }
       revealed++
@@ -2079,8 +2083,9 @@ async function executeOptimizeStream(
       if (revealed < len) {
         decodeTimeoutId = setTimeout(step, DECODE_CHAR_MS)
       } else {
+        const flushed = pendingChunks
         clearScramble()
-        onComplete()
+        onComplete(flushed)
       }
     }
 
@@ -2130,9 +2135,8 @@ async function executeOptimizeStream(
         const readyByTimeout = Date.now() - decodeAccumStartMs >= DECODE_BUFFER_TIMEOUT_MS
 
         if (readyByLength || readyByTimeout) {
-          startDecode(decodeTarget.slice(0, DECODE_TARGET_LENGTH), () => {
-            streamLine.textContent += pendingChunks
-            pendingChunks = ''
+          startDecode(decodeTarget.slice(0, DECODE_TARGET_LENGTH), (flushed) => {
+            streamLine.textContent += flushed
             container.scrollTop = container.scrollHeight
           })
         }
@@ -2234,10 +2238,13 @@ async function executeOptimizeStream(
         return
       }
 
-      clearScramble()
-      clearOptimizeTransientFailureArtifacts(requestId)
-      cleanup()
       const failure = payload.failure
+      const failureCode =
+        isObjectRecord(failure) && typeof failure.code === 'string' ? failure.code : null
+
+      clearScramble()
+      clearOptimizeTransientFailureArtifacts(requestId, failureCode === 'TEMPLATE_INCOMPLETE')
+      cleanup()
       const safeFailureMessage =
         isObjectRecord(failure) &&
         typeof failure.code === 'string' &&

@@ -227,7 +227,7 @@ async function runCodingBriefRoute(
 
 // ── Prompt Template route (Anthropic Metaprompt) ─────────────────────────
 
-const PROMPT_TEMPLATE_MAX_TOKENS = 4096
+const PROMPT_TEMPLATE_MAX_TOKENS = 8192
 const PROMPT_TEMPLATE_TEMPERATURE = 0
 // Anthropic reports 'max_tokens', OpenAI-compatible providers 'length'.
 const TOKEN_LIMIT_FINISH_REASONS = new Set(['max_tokens', 'length'])
@@ -235,7 +235,7 @@ const TOKEN_LIMIT_FINISH_REASONS = new Set(['max_tokens', 'length'])
 /**
  * Generate a reusable prompt template with the Metaprompt, called like the notebook: the
  * Metaprompt as the only (user) message, no system prompt, temperature 0. Always uses the DEEP
- * provider scope: the few-shot prompt plus up to 4K output tokens exceeds the INTERACTIVE
+ * provider scope: the few-shot prompt plus up to 8K output tokens exceeds the INTERACTIVE
  * latency budget. Like the notebook it fails fast, with a PromptTemplateError, when the
  * response hit the token limit or holds no closed <Instructions> block.
  */

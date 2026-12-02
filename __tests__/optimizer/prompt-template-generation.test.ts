@@ -82,7 +82,7 @@ describe('prompt template generation', () => {
     const [request] = provider.requests
     expect(request.userPrompt).toContain(`<Task>\n${templateRequest.rawIdea}\n</Task>`)
     expect(request.userPrompt).toMatch(/Start your response directly with the <Inputs> block\.[^]*$/)
-    expect(request.maxTokens).toBe(4096)
+    expect(request.maxTokens).toBe(8192)
     expect(getScopedProviderOverrides).toHaveBeenCalledWith('CLAUDE', 'OPTIMIZER', 'DEEP')
   })
 
@@ -109,15 +109,24 @@ describe('prompt template generation', () => {
     }
   })
 
-  it('streams, then fails fast on a response without a closed Instructions block', async () => {
+  it('streams, then fails fast with cut-off guidance when <Instructions> never closes', async () => {
     const provider = makeFakeProvider('<Inputs>\n{$X}\n</Inputs>\n<Instructions>\nCut off')
     vi.mocked(getProvider).mockReturnValue(provider as never)
     const chunks: string[] = []
 
     await expect(
       optimizePromptStreaming(templateRequest, (delta) => chunks.push(delta))
-    ).rejects.toThrow('No <Instructions> block found in the response.')
+    ).rejects.toThrow('cut off before </Instructions> closed')
     expect(chunks.join('')).toContain('Cut off')
+  })
+
+  it('streams, then fails fast when the response has no <Instructions> block at all', async () => {
+    const provider = makeFakeProvider('<Inputs>\n{$X}\n</Inputs>\nNo instructions block here')
+    vi.mocked(getProvider).mockReturnValue(provider as never)
+
+    await expect(
+      optimizePromptStreaming(templateRequest, () => undefined)
+    ).rejects.toThrow('No <Instructions> block found in the response.')
   })
 
   it('lets the desktop recent-run store keep a Prompt Template run', () => {
