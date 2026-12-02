@@ -5,7 +5,7 @@ import {
   getProvider,
   getScopedProviderOverrides,
 } from '@/lib/llm/provider-registry'
-import { buildClaudeCliArgs } from '@/lib/llm/providers/claude-cli'
+import { buildClaudeCliArgs, buildClaudeCliEnv } from '@/lib/llm/providers/claude-cli'
 
 const ENV_SNAPSHOT = { ...process.env }
 
@@ -68,5 +68,29 @@ describe('claude-cli provider & model overrides', () => {
     expect(getScopedProviderOverrides('CLAUDE_CLI', 'OPTIMIZER', 'INTERACTIVE')).toEqual({
       model: 'opus',
     })
+  })
+
+  it('strips ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN without mutating input env', () => {
+    const originalEnv: NodeJS.ProcessEnv = {
+      NODE_ENV: 'test',
+      PATH: 'C:\\Windows\\System32',
+      SENTRA_CLAUDE_CLI: '1',
+      ANTHROPIC_API_KEY: 'sk-ant-usr-invalid',
+      anthropic_api_key: 'sk-ant-api03-lower',
+      ANTHROPIC_AUTH_TOKEN: 'secret-token',
+    }
+    const snapshot = { ...originalEnv }
+
+    const cleaned = buildClaudeCliEnv(originalEnv)
+
+    expect(cleaned).toEqual({
+      NODE_ENV: 'test',
+      PATH: 'C:\\Windows\\System32',
+      SENTRA_CLAUDE_CLI: '1',
+    })
+    expect(cleaned).not.toHaveProperty('ANTHROPIC_API_KEY')
+    expect(cleaned).not.toHaveProperty('anthropic_api_key')
+    expect(cleaned).not.toHaveProperty('ANTHROPIC_AUTH_TOKEN')
+    expect(originalEnv).toEqual(snapshot)
   })
 })

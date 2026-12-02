@@ -8,6 +8,17 @@ import type { LLMRequest, LLMResponse } from '@/types'
 
 const CLAUDE_CLI_TIMEOUT_MS = 120_000
 const CLAUDE_CLI_AUTH_TIMEOUT_MS = 10_000
+const CLAUDE_CLI_STRIPPED_ENV_KEYS = new Set(['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'])
+
+export function buildClaudeCliEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const cleanEnv: NodeJS.ProcessEnv = { ...baseEnv }
+  for (const key of Object.keys(cleanEnv)) {
+    if (CLAUDE_CLI_STRIPPED_ENV_KEYS.has(key.toUpperCase())) {
+      delete cleanEnv[key]
+    }
+  }
+  return cleanEnv
+}
 
 export function buildClaudeCliArgs(model: string, systemPrompt?: string): string[] {
   const args = [
@@ -54,6 +65,7 @@ export class ClaudeCliProvider implements LLMProviderAdapter {
         shell: false,
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'pipe'],
+        env: buildClaudeCliEnv(),
       })
 
       let stdout = ''
@@ -123,6 +135,7 @@ export class ClaudeCliProvider implements LLMProviderAdapter {
       shell: false,
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
+      env: buildClaudeCliEnv(),
     })
 
     let stderr = ''
@@ -213,6 +226,7 @@ export class ClaudeCliProvider implements LLMProviderAdapter {
         shell: false,
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'ignore'],
+        env: buildClaudeCliEnv(),
       })
 
       let stdout = ''
