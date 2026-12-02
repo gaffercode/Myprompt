@@ -39,7 +39,7 @@ export const startupExamples: Array<{ command: string; argument: string }> = [
   { command: 'super', argument: '"write the launch note for the September release"' },
 ]
 
-/** Two rows of two command hints each: [command, description]. */
+/** Four rows of two command hints each: [command, description]. */
 export const startupCommandHints: Array<Array<[string, string]>> = [
   [
     ['log', 'recent briefs'],
@@ -48,6 +48,14 @@ export const startupCommandHints: Array<Array<[string, string]>> = [
   [
     ['help', 'all commands'],
     ['stat', 'system snapshot'],
+  ],
+  [
+    ['repo pick', 'attach repo'],
+    ['context', 'repo context'],
+  ],
+  [
+    ['repo clear', 'detach repo'],
+    ['send claude', 'open Claude CLI'],
   ],
 ]
 
@@ -374,6 +382,9 @@ export function repoAttachedLine(name: string, branch?: string, stack?: string[]
   if (stack && stack.length > 0) parts.push(`stack=${stack.slice(0, 4).join(',')}`)
   return `[DONE] ${parts.join(' · ')}`
 }
+
+export const repoAttachedHint =
+  'Context active for brief, super & templates · context | repo pick | repo clear | send claude | Ctrl+Alt+P'
 
 export const repoDetachedLine = '[DONE] repo detached (prompt mode)'
 export const repoNoneAttached = '[DONE] no repository attached — use "repo <path>" or "repo pick"'

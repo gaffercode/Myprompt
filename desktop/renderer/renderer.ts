@@ -1889,6 +1889,20 @@ function setExecutionState(running: boolean) {
   }
 }
 
+function restoreInputFocus() {
+  if (!input || input.disabled || isExecuting) return
+  input.focus()
+  const refocus = () => {
+    if (input && !input.disabled && !isExecuting) {
+      input.focus()
+    }
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(refocus)
+  }
+  setTimeout(refocus, 60)
+}
+
 function buildPendingLabel() {
   if (currentMode === 'transform') {
     return strings.transformPendingLabel
@@ -3304,6 +3318,7 @@ async function runRepoCommand(container: HTMLElement, rest: string) {
     }
 
     if (lower === 'pick') {
+      input?.blur()
       const res = await desktopWindow.sentraDesktop?.invoke?.('desktop:command', {
         command: 'repo:pick',
         payload: {},
@@ -3320,6 +3335,7 @@ async function runRepoCommand(container: HTMLElement, rest: string) {
           'sys',
           strings.repoAttachedLine(summary.repoName, summary.branch, summary.technologies)
         )
+        appendBannerLine(container, 'hint', strings.repoAttachedHint)
       }
       return
     }
@@ -3338,11 +3354,14 @@ async function runRepoCommand(container: HTMLElement, rest: string) {
         ? strings.repoAttachedLine(summary.repoName, summary.branch, summary.technologies)
         : strings.repoNoneAttached
     )
+    if (summary.attached && summary.repoName) {
+      appendBannerLine(container, 'hint', strings.repoAttachedHint)
+    }
   } catch (error) {
     appendConsoleLine(container, 'sys', `[ERROR] ${formatDesktopErrorMessage(error)}`)
   } finally {
     setExecutionState(false)
-    input?.focus()
+    restoreInputFocus()
   }
 }
 
@@ -3896,12 +3915,21 @@ async function execute() {
       printClarificationQuestion(display, offered)
       appendBlankLine(display)
     }
-    input.focus()
+    restoreInputFocus()
   }
 }
 
 closeBtn?.addEventListener('click', () => desktopWindow.sentraDesktop?.close?.())
 minimizeBtn?.addEventListener('click', () => desktopWindow.sentraDesktop?.minimize?.())
+
+window.addEventListener('focus', () => restoreInputFocus())
+display?.addEventListener('click', (event) => {
+  if (!(event.target instanceof HTMLElement)) return
+  if (event.target.closest('button, a, input, .tx-action')) return
+  const selection = window.getSelection()
+  if (selection && !selection.isCollapsed) return
+  restoreInputFocus()
+})
 
 input?.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
@@ -3933,8 +3961,10 @@ if (display) {
 setExecutionState(false)
 void loadShellState()
 desktopWindow.sentraDesktop?.onStream?.('window:summoned', () => {
-  input?.focus()
-  input?.select()
+  restoreInputFocus()
+  if (input && input.value.length > 0) {
+    input.select()
+  }
 })
 
 const NODRAG_SELECTOR = 'button, input, a, label, pre, .transcript, .tx-action'

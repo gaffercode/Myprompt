@@ -867,6 +867,8 @@ describe('console transcript command language', () => {
       'line blank-line',
       'line banner-command',
       'line banner-command',
+      'line banner-command',
+      'line banner-command',
       'line blank-line',
       'line type-sys status-ok',
       'line type-sys status-ok',
@@ -899,6 +901,10 @@ describe('console transcript command language', () => {
     expect(hints[0].indexOf('key')).toBe(29)
     expect(hints[1].startsWith('help')).toBe(true)
     expect(hints[1].indexOf('stat')).toBe(29)
+    expect(hints[2].startsWith('repo pick')).toBe(true)
+    expect(hints[2].indexOf('context')).toBe(29)
+    expect(hints[3].startsWith('repo clear')).toBe(true)
+    expect(hints[3].indexOf('send claude')).toBe(29)
 
     const okLines = transcriptLines().filter((line) => line.classList.contains('status-ok'))
     expect(okLines.map((line) => line.textContent)).toEqual(['0 briefs today', 'ready'])
