@@ -1129,3 +1129,127 @@ describe('console startup block state variants', () => {
     expect(findLine('briefs today')).toBeUndefined()
   })
 })
+
+describe('console optimize stream decode & template error handling', () => {
+  let invoke: ReturnType<typeof vi.fn>
+  let onStream: ReturnType<typeof vi.fn>
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    document.open()
+    document.write(rendererHtml)
+    document.close()
+
+    invoke = vi.fn().mockResolvedValue({})
+    onStream = vi.fn()
+    vi.stubGlobal('sentraDesktop', {
+      getShellState: vi.fn().mockResolvedValue({
+        providerReadiness: {
+          status: 'ready',
+          availableProviders: ['CLAUDE'],
+          activeProvider: 'CLAUDE',
+        },
+        preferredProvider: 'CLAUDE',
+      }),
+      invoke,
+      auth: { getSession: vi.fn().mockResolvedValue(null) },
+      workspace: {
+        listDrafts: vi.fn().mockResolvedValue([]),
+        saveDraft: vi.fn().mockResolvedValue({}),
+        listRecentRuns: vi.fn().mockResolvedValue([]),
+        listBenchmarks: vi.fn().mockResolvedValue([]),
+      },
+      onStream,
+      offStream: vi.fn(),
+      close: vi.fn(),
+      minimize: vi.fn(),
+      getWindowPos: vi.fn().mockResolvedValue([0, 0]),
+      setWindowPos: vi.fn(),
+    })
+
+    await import('../../desktop/renderer/renderer')
+    await vi.waitFor(() =>
+      expect((document.getElementById('cmdInput') as HTMLInputElement).disabled).toBe(false)
+    )
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    document.body.replaceChildren()
+  })
+
+  function getHandler(channelName: string) {
+    return onStream.mock.calls.find(([channel]) => channel === channelName)?.[1] as
+      | ((payload: unknown) => void)
+      | undefined
+  }
+
+  function getLatestOptimizeRequestId() {
+    const call = invoke.mock.calls.find(
+      ([channel, payload]) =>
+        channel === 'desktop:command' && (payload as { command?: string }).command === 'optimize:run'
+    )
+    return (call?.[1] as { payload: { requestId: string } }).payload.requestId
+  }
+
+  it('flushes buffered scramble chunks to the stream line instead of dropping the prefix', async () => {
+    type('build receptionist prompt')
+    await vi.waitFor(() => expect(getLatestOptimizeRequestId()).toBeTruthy())
+
+    const requestId = getLatestOptimizeRequestId()
+    const handleStatus = getHandler('optimize:status')
+    const handleChunk = getHandler('optimize:chunk')
+
+    handleStatus?.({ requestId, stage: 'waiting', message: 'Waiting for claude...' })
+    // Send >36 chars so decode starts immediately, plus an extra chunk during decode.
+    handleChunk?.({ requestId, delta: '<Inputs>\n{$MELINDA_INFO}\n</Inputs>\n<Instructions Structure>\n1. Role\n' })
+    handleChunk?.({ requestId, delta: '2. State the goal.' })
+
+    // Advance timers long enough for 36-char decode (36 * 30ms = 1080ms) to finish.
+    await vi.advanceTimersByTimeAsync(1500)
+
+    const streamLine = document.querySelector<HTMLElement>(
+      `#display .line.type-agent[data-request-id="${requestId}"]`
+    )
+    expect(streamLine?.textContent).toContain('<Inputs>\n{$MELINDA_INFO}\n</Inputs>')
+    expect(streamLine?.textContent).toContain('2. State the goal.')
+  })
+
+  it('removes raw partial XML from the stream line when TEMPLATE_INCOMPLETE fails', async () => {
+    type('build receptionist prompt')
+    await vi.waitFor(() => expect(getLatestOptimizeRequestId()).toBeTruthy())
+
+    const requestId = getLatestOptimizeRequestId()
+    const handleStatus = getHandler('optimize:status')
+    const handleChunk = getHandler('optimize:chunk')
+    const handleError = getHandler('optimize:error')
+
+    handleStatus?.({ requestId, stage: 'waiting', message: 'Waiting for claude...' })
+    handleChunk?.({
+      requestId,
+      delta: '<Inputs>\n{$MELINDA_INFO}\n</Inputs>\n<Instructions Structure>\n1. Role\n2. Cut off...',
+    })
+    await vi.advanceTimersByTimeAsync(1500)
+
+    handleError?.({
+      requestId,
+      message: 'The prompt template was cut off before </Instructions> closed (token limit reached).',
+      failure: {
+        code: 'TEMPLATE_INCOMPLETE',
+        stage: 'stream',
+        retryable: true,
+        publicMessage:
+          'The prompt template was cut off before </Instructions> closed (token limit reached).',
+      },
+    })
+
+    await vi.waitFor(() => expect(findLine('[TEMPLATE_INCOMPLETE]')).toBeTruthy())
+    expect(
+      document.querySelector(`#display .line.type-agent[data-request-id="${requestId}"]`)
+    ).toBeNull()
+    expect(findLine('<Instructions Structure>')).toBeUndefined()
+  })
+})

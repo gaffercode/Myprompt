@@ -42,9 +42,15 @@ describe('parsePromptTemplate', () => {
     expect(variables).toEqual(['$COMPANY_NAME', '$CUSTOMER_EMAIL'])
   })
 
-  it('throws when the response has no closed Instructions block (e.g. cut off)', () => {
+  it('throws a cut-off message when <Instructions> opened without a closing tag', () => {
     expect(() => parsePromptTemplate('<Inputs>\n{$X}\n</Inputs>\n<Instructions>\nHalf a')).toThrow(
-      'No <Instructions> block'
+      'cut off before </Instructions> closed'
+    )
+  })
+
+  it('throws when the response has no <Instructions> block at all', () => {
+    expect(() => parsePromptTemplate('<Inputs>\n{$X}\n</Inputs>\nJust plain prose')).toThrow(
+      'No <Instructions> block found in the response.'
     )
   })
 })

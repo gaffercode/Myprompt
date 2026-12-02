@@ -41,6 +41,11 @@ function removeTrailingEmptyTag(text: string): string {
 export function parsePromptTemplate(raw: string): ParsedPromptTemplate {
   const match = raw.match(INSTRUCTIONS_PATTERN)
   if (!match) {
+    if (raw.includes('<Instructions>')) {
+      throw new PromptTemplateError(
+        'The prompt template was cut off before </Instructions> closed (token limit reached). Try shortening the request or run again.'
+      )
+    }
     throw new PromptTemplateError(
       'No <Instructions> block found in the response. Run the same request again.'
     )
